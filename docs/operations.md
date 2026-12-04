@@ -17,9 +17,10 @@ script renders all charts, validates all manifests and checks the sync order.
 - **New app:** Add a folder in `apps/` and an Application in `argocd/`.
 - **Website:** Edit `web/` and push. CI builds and deploys the website. Refer to
   [web/README.md](../web/README.md).
-- **Media stack settings** (quality profiles, naming, download client, app links of Prowlarr): Edit
-  `apps/media/configarr.yaml` and push. Configarr applies the settings at :17 each hour. To apply
-  them immediately, run `kubectl -n tv create job --from=cronjob/configarr configarr-now`.
+- **Media stack settings** (quality profiles, naming, download client, Discord connection, app
+  links of Prowlarr): Edit `apps/media/configarr.yaml` and push. Configarr applies the settings at
+  :17 each hour. To apply them immediately, run
+  `kubectl -n tv create job --from=cronjob/configarr configarr-now`.
 
 ## Updates
 
@@ -78,6 +79,10 @@ kubectl -n tailscale exec $TS -c tailscale -- tailscale status         # direct 
 - **Argo CD → Discord** (same channel). Argo CD sends ❌ with its error when a sync fails. It sends
   ✅ when an app is healthy with a new revision (chart version or commit). The configuration is
   under `notifications` in `bootstrap/argocd-values.yaml`.
+- **Sonarr, Radarr, Prowlarr → Discord** (same channel). Sonarr and Radarr report imports,
+  upgrades, health errors and downloads that need a manual import. Prowlarr reports health errors.
+  Each hour, Configarr sets the connections from `notifications` in `apps/media/configarr.yaml`.
+  To change the webhook, run `scripts/seal.sh media-notify` and push.
 - **Failed logins → Discord.** Loki evaluates the rules in `platform/monitoring/log-alerts.yaml`
   and sends the alerts to Alertmanager. The rules count failed logins in the logs of Vaultwarden
   (also wrong admin tokens), Argo CD, Grafana and Gokapi. To change a limit or add a rule, edit

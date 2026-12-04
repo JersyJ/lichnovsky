@@ -110,7 +110,7 @@ through the CDN. The tunnel is part of the CDN.
 | File sharing | **Gokapi** + **Cloudflare R2** | Links that expire (for example videos for Discord, which has a 20 MB limit). Only users with an account can upload. Viewers download directly from R2: the CDN terms do not permit video through the tunnel, but R2 is made for it, and its egress is free. |
 | Media | **Jellyfin**, direct play | The Pi 5 has no hardware video encoder. Thus, the media must play without transcoding. |
 | Media automation | **Seerr**, **Sonarr**, **Radarr**, **Prowlarr**, **qBittorrent**, **Bazarr**, **FlareSolverr** | For a request in Seerr, the stack searches, downloads, renames and adds subtitles. Then the title is in Jellyfin. The images are from home-operations: rootless and made for Kubernetes. |
-| Media settings as code | **Configarr** (CronJob, each hour) | Applies from Git: TRaSH-Guides quality profiles and naming, root folders, the download client and the app links of Prowlarr. It does all that Recyclarr does, and more. Buildarr has no maintenance. Notifiarr keeps its configuration on its website. |
+| Media settings as code | **Configarr** (CronJob, each hour) | Applies from Git: TRaSH-Guides quality profiles and naming, root folders, the download client, the Discord connection and the app links of Prowlarr. It does all that Recyclarr does, and more. Buildarr has no maintenance. Notifiarr keeps its configuration on its website. |
 | Metrics, alerts | **kube-prometheus-stack** → Discord | Prometheus, Grafana, Alertmanager, node-exporter |
 | Logs | **Loki** (single binary) + **Alloy** | Alloy replaces Promtail (end of life 2026-03-02) |
 | Uptime | **Uptime Kuma** | Checks from the inside, and the public status page |

@@ -268,6 +268,7 @@ Then run `scripts/seal.sh <name>` for each secret:
 | `vaultwarden` | An argon2 hash of the admin page password | Make the hash with `kubectl run vw-hash --rm -it --restart=Never --image=vaultwarden/server:1.37.3 -- /vaultwarden hash` |
 | `papra` | None | |
 | `media` | None | API keys for Sonarr, Radarr and Prowlarr, and the qBittorrent password. Shows the qBittorrent login one time. Keep it. |
+| `media-notify` | The same Discord webhook URL | Configarr puts it into the Discord connection of Sonarr, Radarr and Prowlarr. |
 | `lingarr` | The DeepL API key | Lingarr translates subtitles for Bazarr. A free key at [deepl.com/pro-api](https://www.deepl.com/pro-api) ends with `:fx`. |
 | `share` | The R2 access key ID and secret for Gokapi | Make the token in the dashboard: **R2 → Manage API tokens**, *Object Read & Write*, only for the bucket `lichnovsky-share` (step 5 makes the bucket). |
 | `backups` | None | Shows the **restic password** one time. Keep it in the password manager and on paper. The script refuses to run if backup secrets exist. It also seals the password for the weekly prune job. To seal only that one again, run `scripts/seal.sh backup-prune`. |
@@ -421,7 +422,8 @@ these short names in the forms below.
    ```
    Then Sonarr and Radarr have the profiles *1080p* and *4K, else 1080p*, the root folder, and
    qBittorrent as download client (*Settings → Download Clients → Test* is green). Prowlarr shows
-   Sonarr and Radarr under *Settings → Apps*.
+   Sonarr and Radarr under *Settings → Apps*. Each of the three apps has a Discord connection
+   (*Settings → Connect*; in Prowlarr, *Settings → Notifications*).
 3. **Prowlarr → Indexers → Add Indexer:** Add the indexers that you use. Push *Test* for each one.
    Keep the *Indexer Priority* at 25 for all: Sonarr and Radarr compare the priority before the
    seeders, thus equal priorities let the seeders decide between releases with the same score.
@@ -464,8 +466,8 @@ these short names in the forms below.
    6. Family members sign in with their Jellyfin accounts. If their requests must not wait for you,
       give them *Auto-Approve* under *Users*.
 7. **Optional:**
-   - **Discord:** In Sonarr and Radarr, use *Settings → Connect → Discord*. In Seerr, use *Settings →
-     Notifications → Discord*. Use the alerts webhook.
+   - **Discord:** In Seerr, use *Settings → Notifications → Discord*. Use the alerts webhook.
+     Configarr makes the Discord connection of Sonarr, Radarr and Prowlarr.
    - **Router:** Forward port `50413` TCP+UDP to `192.168.50.244` for incoming peers. This gives
      faster downloads from more sources. It works only with a public IPv4 address. Behind CGNAT (the
      WAN IP of the router is `10.x` or `100.64.x`), a port forward cannot work. A VPN with port

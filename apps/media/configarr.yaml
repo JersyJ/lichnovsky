@@ -1,6 +1,7 @@
 # Configarr (https://configarr.de) applies this config to Sonarr, Radarr and Prowlarr every hour:
-# TRaSH-Guides quality profiles and naming, root folders, the qBittorrent connection, and Prowlarr's
-# links to Sonarr/Radarr. Settings not listed here stay as set in the apps' UIs.
+# TRaSH-Guides quality profiles and naming, root folders, the qBittorrent connection, the Discord
+# connection, and Prowlarr's links to Sonarr/Radarr. Settings not listed here stay as set in the
+# apps' UIs.
 # Run it now: kubectl -n tv create job --from=cronjob/configarr configarr-now
 apiVersion: v1
 kind: ConfigMap
@@ -294,6 +295,25 @@ data:
                 # No post-import category: with one, Sonarr never removes a finished torrent, and a
                 # replaced file keeps its space through the torrent's hardlink.
                 tv_imported_category: ""
+        # The Discord connection (Settings -> Connect): imports, upgrades, health errors, and
+        # downloads that need a manual import. An event that is not listed keeps its value from the
+        # UI. The webhook is the alerts webhook (scripts/seal.sh media-notify). The username is
+        # written only when Configarr makes the connection. Do not rename the connection in the UI:
+        # Configarr then makes a second one, and each message comes two times.
+        notifications:
+          data:
+            - name: Discord
+              type: Discord
+              events:
+                on_download: true
+                on_upgrade: true
+                on_import_complete: true
+                on_health_issue: true
+                on_health_restored: true
+                on_manual_interaction_required: true
+              fields:
+                webHookUrl: !env DISCORD_WEBHOOK_URL
+                username: Sonarr
 
     radarr:
       main:
@@ -406,6 +426,19 @@ data:
                 password: !env QBITTORRENT_PASSWORD
                 movie_category: movies
                 movie_imported_category: ""   # see Sonarr
+        notifications:   # see Sonarr; Radarr has no on_import_complete
+          data:
+            - name: Discord
+              type: Discord
+              events:
+                on_download: true
+                on_upgrade: true
+                on_health_issue: true
+                on_health_restored: true
+                on_manual_interaction_required: true
+              fields:
+                webHookUrl: !env DISCORD_WEBHOOK_URL
+                username: Radarr
 
     # Indexers themselves are added by hand in Prowlarr's UI (docs/setup.md); Prowlarr then pushes
     # them to Sonarr and Radarr. Tag an indexer "flaresolverr" if it sits behind a Cloudflare check.
@@ -451,6 +484,19 @@ data:
                 baseUrl: http://radarr
                 apiKey: !env RADARR_API_KEY
           sync_indexers: true
+        # Health errors of Prowlarr go to Discord, as in Sonarr and Radarr. Prowlarr has no
+        # download or import events: an event that Prowlarr does not have (for example
+        # on_download) fails the run.
+        notifications:
+          data:
+            - name: Discord
+              type: Discord
+              events:
+                on_health_issue: true
+                on_health_restored: true
+              fields:
+                webHookUrl: !env DISCORD_WEBHOOK_URL
+                username: Prowlarr
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -499,6 +545,8 @@ spec:
               envFrom:
                 - secretRef:
                     name: media
+                - secretRef:
+                    name: media-notify   # DISCORD_WEBHOOK_URL
               volumeMounts:
                 - { name: config, mountPath: /app/config/config.yml, subPath: config.yml }
                 - { name: repos, mountPath: /app/repos }   # TRaSH-Guides clone, updated each run
