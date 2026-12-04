@@ -49,6 +49,9 @@ spec:
             # Overrides config.xml: debug logs fill the disk of the Pi; no usage data to the developers.
             - { name: RADARR__LOG__LEVEL, value: info }
             - { name: RADARR__LOG__ANALYTICSENABLED, value: "false" }
+            # Overrides config.xml: X-Forwarded-For is trusted only from the pod network (Traefik),
+            # so the app sees the IP of the client (docs/architecture.md).
+            - { name: RADARR__SERVER__TRUSTEDNETWORKS, value: "10.42.0.0/16" }
             - name: RADARR__AUTH__APIKEY
               valueFrom:
                 secretKeyRef: { name: media, key: RADARR_API_KEY }

@@ -48,6 +48,9 @@ spec:
             # Overrides config.xml: debug logs fill the disk of the Pi; no usage data to the developers.
             - { name: PROWLARR__LOG__LEVEL, value: info }
             - { name: PROWLARR__LOG__ANALYTICSENABLED, value: "false" }
+            # Overrides config.xml: X-Forwarded-For is trusted only from the pod network (Traefik),
+            # so the app sees the IP of the client (docs/architecture.md).
+            - { name: PROWLARR__SERVER__TRUSTEDNETWORKS, value: "10.42.0.0/16" }
             - name: PROWLARR__AUTH__APIKEY
               valueFrom:
                 secretKeyRef: { name: media, key: PROWLARR_API_KEY }
