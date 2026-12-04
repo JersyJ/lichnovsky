@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: media-notify
+  namespace: tv
+spec:
+  encryptedData:
+    DISCORD_WEBHOOK_URL: AgC8/e7fRQWnGgCMAY3z9n09YuKgSgOoF4z54ETFehuQIkeiYXj/EFFzer/3D6HR+Re5F5CPS7fk24uJMXPaT859PQYiXwcU4+IZtPhxD8QfnuCfww7SPW/SS08XmyT1U8dbmB4rjmIfI90l7gYNPxW46ok2h0ADEfXqaT20hZa1NywmZrftD44U4U1otkg2hmKYUY6eFYisnNjfXAbkfsLfQiLIA2LAbfFns61pEKMv3P7cng88dyEUJiNCGf6GSzF20HEosE7V29B4gtUaw4TUnVxUa33Ojhjwx4irdDgJfCpdCgA0s8KKNiB39ElW+LrJUfGSjzUMbMADVnLJLZvzdmP/fq8MyVBMr4lYgUTQw4guFry5cu657/1cMXLzhw240TKy9pKirLbBrPTRVOvlVUbknhGWI9X62Hc9FIQDh9zhRpQqZqdrAEXt3XOdS4iDNwdSAAzJfqPLcQX3MDYwmpUG4Cm6Pske4zrA6qCvk3VD6EXL0yI0vDo5gM9aXR/30tbAtx+9hBeOZicmGPuZmkovyO6Vx1e+W2ix1F9EXszb7OL5vW1TDaU45QeVO/3V49qCZHNGUOnhtCJ/7mdnbuS1vcZ2XBGIhKTJ9IVvyLikLosDOiKToT4CFRDausKgbmnUj/z28CBKhZaOCFQ6upufa8uS2jgvV2PLT4XESNCabUOCTKz2vlqZqgVnWxAwyRfWp+lPgO9N73emrX6Hl8ZkJNcqFsgziK3aXFOh5DJB+7UMC/cds4BPPdEp0PwseJl9U6yNirvu1+y9h0dr1mZCxz5ze/cgR/xXCeWKhKGYFaPp6rekqCnY0GYZeGtfy/2vmzKWn1Q0oqKZRC4yXw/wGf3KyT6q
+  template:
+    metadata:
+      name: media-notify
+      namespace: tv

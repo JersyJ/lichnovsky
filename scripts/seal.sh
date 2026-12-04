@@ -50,6 +50,10 @@ case ${1:-} in
     url=$(discord)
     seal platform/cluster/secrets/sealed-argocd-notifications.yaml argocd argocd-notifications-secret "discord-webhook-url=$url" ;;
 
+  media-notify)          # same Discord webhook as alertmanager-notify; Configarr puts it into Sonarr, Radarr and Prowlarr
+    url=$(discord)
+    seal apps/media/sealed-media-notify.yaml tv media-notify "DISCORD_WEBHOOK_URL=$url" ;;
+
   tailscale-operator-oauth)  # Tailscale OAuth client, see https://tailscale.com/kb/1236/kubernetes-operator
     id=$(ask 'Tailscale OAuth client ID'); secret=$(ask 'Tailscale OAuth client secret')
     seal platform/cluster/secrets/sealed-tailscale-operator-oauth.yaml tailscale operator-oauth "client_id=$id" "client_secret=$secret" ;;
@@ -117,6 +121,6 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     seal platform/backups/secrets/sealed-rest-server-htpasswd.yaml backups rest-server-htpasswd "htpasswd=$htpasswd"
     echo "now add a Schedule for $ns (platform/backups/schedules.yaml) and allow it in rest-server's NetworkPolicy" ;;
 
-  *) echo "usage: $0 {cloudflare-api-token|cloudflared-token|grafana-admin|alertmanager-notify|argocd-notifications|tailscale-operator-oauth|vaultwarden|papra|media|lingarr|share|backups|backup-prune|backup-namespace <ns>}" >&2
+  *) echo "usage: $0 {cloudflare-api-token|cloudflared-token|grafana-admin|alertmanager-notify|argocd-notifications|tailscale-operator-oauth|vaultwarden|papra|media|media-notify|lingarr|share|backups|backup-prune|backup-namespace <ns>}" >&2
      exit 1 ;;
 esac
