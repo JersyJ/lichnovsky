@@ -23,6 +23,7 @@ a Raspberry Pi 5. Argo CD deploys it from this repository.
 | Sonarr (series), Radarr (movies) | https://sonarr.lichnovsky.eu, https://radarr.lichnovsky.eu | No | – |
 | Prowlarr (indexers), Bazarr (subtitles) | https://prowlarr.lichnovsky.eu, https://bazarr.lichnovsky.eu | No | – |
 | qBittorrent | https://qbit.lichnovsky.eu | No | – |
+| Herdr (Claude Code agents, [operations](docs/operations.md#herdr-coding-agents)) | `ssh -p 2222 agent@192.168.50.244` | No | – |
 | Immich (not deployed) | https://photos.lichnovsky.eu | Yes | No (the apps and share links need direct access) |
 
 All apps are also available at home and through Tailscale. For the details, refer to
@@ -47,10 +48,11 @@ argocd/       one Application for each component. Argo CD deploys each file here
 platform/     platform layer: namespaces, Traefik, TLS, tunnel, monitoring, backups
 apps/         application layer
 web/          source of the website (Astro). CI builds the image that apps/web deploys
+herdr/        image of the Herdr workstation (Claude Code over SSH). CI builds it for apps/herdr
 cloudflare/   OpenTofu for the Cloudflare infrastructure
 host/         files for the Pi, numbered in run sequence
 scripts/      seal.sh (make secrets), validate.py (checks before a push)
-.github/      Renovate, gitleaks, the CI workflow of the website
+.github/      Renovate, gitleaks, the CI workflows of the website and the Herdr image
 ```
 
 ## Rules

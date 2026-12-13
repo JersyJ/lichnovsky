@@ -1,0 +1,174 @@
+# Herdr: a workstation for AI coding agents (Claude Code), reached by SSH on 192.168.50.244:2222
+# from home and through Tailscale. Not on Cloudflare. The image is built from herdr/ by
+# .github/workflows/herdr.yml. What the agents may do in the cluster: rbac.yaml.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: herdr-home
+  annotations:
+    k8up.io/backup: "true"     # repositories, Herdr sessions, agent logins (Claude Code, gh)
+  namespace: herdr
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+# The public keys that may log in as `agent`. One per line, like ~/.ssh/authorized_keys.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: herdr-authorized-keys
+  namespace: herdr
+data:
+  authorized_keys: |
+    # TODO before merge: your public key, for example the output of `cat ~/.ssh/id_ed25519.pub`
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent
+  namespace: herdr
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: herdr
+  namespace: herdr
+  labels:
+    app: herdr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # one volume, one Herdr server
+  selector:
+    matchLabels:
+      app: herdr
+  template:
+    metadata:
+      labels:
+        app: herdr
+    spec:
+      serviceAccountName: agent
+      automountServiceAccountToken: true    # kubectl for the agents, limited by rbac.yaml
+      enableServiceLinks: false
+      # A pod restart stops the agents (Herdr restores the layout). Give them time to save.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: herdr
+          image: ghcr.io/jersyj/lichnovsky-herdr:sha-000000000000   # CI writes the tag
+          env:
+            - { name: TZ, value: "Europe/Prague" }
+          ports:
+            - name: ssh
+              containerPort: 2222
+          volumeMounts:
+            - { name: home, mountPath: /home/agent }
+            - { name: authorized-keys, mountPath: /etc/herdr, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            tcpSocket: { port: ssh }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: ssh }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          # The agents are the memory: roughly 250-400 MB per Claude Code session. At the limit,
+          # the kernel kills a process in this pod, instead of the kubelet evicting other pods.
+          resources:
+            requests: { cpu: 50m, memory: 384Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: herdr-home
+        - name: authorized-keys
+          configMap:
+            name: herdr-authorized-keys
+            defaultMode: 0444
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi
+---
+# SSH on the Pi's LAN IP (ServiceLB), like the qBittorrent torrent port. Tailscale reaches it
+# through the subnet router for 192.168.50.244/32. Do not forward it in the router.
+apiVersion: v1
+kind: Service
+metadata:
+  name: herdr-ssh
+  namespace: herdr
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app: herdr
+  ports:
+    - name: ssh
+      port: 2222
+      targetPort: ssh
+---
+# Incoming: SSH only. Keys only (herdr/sshd_config), so no other limit on the source.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: herdr
+  namespace: herdr
+spec:
+  podSelector:
+    matchLabels: { app: herdr }
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 2222
+---
+# Outgoing: DNS, the backup server, the Kubernetes API and the internet (GitHub, the Claude API,
+# npm; the public apps through Cloudflare).
+# Not to pods in other namespaces and not to the home LAN.
+# 192.168.50.244 is the Pi (node-ip in host/k3s-config.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress
+  namespace: herdr
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: backups }
+          podSelector:
+            matchLabels: { app: rest-server }
+      ports:
+        - port: 8000
+    - to:
+        - ipBlock: { cidr: 192.168.50.244/32 }
+      ports:
+        - port: 6443
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

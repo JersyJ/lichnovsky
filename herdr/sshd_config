@@ -1,0 +1,24 @@
+# sshd runs as `agent`, not root (entrypoint.sh starts it). It can only log in that user.
+Port 2222
+HostKey /home/agent/.sshd/ssh_host_ed25519_key
+PidFile none
+
+# Keys only. The public keys come from the ConfigMap herdr-authorized-keys (apps/herdr/herdr.yaml).
+AuthorizedKeysFile /etc/herdr/authorized_keys
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers agent
+UsePAM no
+
+# `herdr --remote` forwards its socket through SSH; agent forwarding lets git use your laptop's key.
+AllowTcpForwarding yes
+AllowStreamLocalForwarding yes
+AllowAgentForwarding yes
+X11Forwarding no
+PermitUserEnvironment no
+# The image's ENV doesn't reach SSH sessions. Claude Code is pinned in the image: no self-update.
+SetEnv DISABLE_AUTOUPDATER=1
+ClientAliveInterval 60
+ClientAliveCountMax 3
