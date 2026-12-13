@@ -122,7 +122,7 @@ To run it immediately: `kubectl -n backups create job --from=cronjob/restic-prun
 ```
 Vaultwarden ── vaultwarden backup (02:30) ──┐
 Immich DB ──── pg_dump (03:00) ─────────────┤
-Papra, Uptime Kuma, AdGuard, media, Gokapi ─┼──► k8up/restic (03:30-04:25) ──► rest-server ──► /srv/backup/restic/<ns>
+Papra, Kuma, AdGuard, media, Gokapi, Herdr ─┼──► k8up/restic (03:30-04:35) ──► rest-server ──► /srv/backup/restic/<ns>
 k3s etcd snapshots (each 12 h) ─────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
 ```
 
@@ -131,7 +131,7 @@ k3s etcd snapshots (each 12 h) ─────────────┴──�
 | Manifests, configuration, sealed secrets | GitHub | Each push |
 | Private key of Sealed Secrets | Password manager and offline | After the installation, and again from time to time (the key changes each 30 days) |
 | restic password, Grafana password, k3s token | Password manager | When you make them |
-| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
+| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database, Herdr home folder (repositories, sessions, agent logins) | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
 | etcd (cluster state) | SD card | Each 12 hours. Keep 10. |
 | **No backup:** Prometheus and Loki data, Jellyfin configuration and media (also the downloads), Immich photo library, the files that Gokapi shares (they are in R2 and expire) | – | You can make them again, or they are too large for the card |
 
@@ -490,6 +490,49 @@ Viewer ─── link ─────────┘  the video comes directly f
 - **Uploads from outside the home** go through the tunnel. This is acceptable for some uploads. The
   terms of Cloudflare are mainly about the delivery of video, and that goes directly from R2.
 
+## Herdr (coding agents)
+
+[Herdr](https://herdr.dev) runs Claude Code sessions on the Pi. They continue when you disconnect,
+and you can attach again from the laptop or the phone. The pod is `apps/herdr/`. Its image is built
+from `herdr/` by `.github/workflows/herdr.yml`. You connect with SSH to `192.168.50.244:2222`, at
+home or through Tailscale. Only the keys in the ConfigMap `herdr-authorized-keys` can log in.
+
+The agents can read the cluster (no Secrets). In the app namespaces, they can also exec into pods,
+delete pods and restart rollouts. Refer to `apps/herdr/rbac.yaml`. Exec shows them the Secrets of
+that pod. They change the apps through Git, like you.
+
+**Memory:** the pod is limited to 1 GiB. One Claude Code session uses approximately 250–400 MB.
+Thus, two or three sessions fit. At the limit, the kernel stops a process in the pod.
+
+**One time, before the first sync:**
+
+1. Put your public key in `apps/herdr/herdr.yaml` (ConfigMap `herdr-authorized-keys`).
+2. Run `scripts/seal.sh backup-namespace herdr` and commit the two files it changes.
+3. After the first build, make the package `lichnovsky-herdr` public, as for the website
+   ([setup.md](setup.md#github)).
+
+**One time, after the first start:**
+
+```
+# ~/.ssh/config on the laptop
+Host herdr
+  HostName 192.168.50.244
+  Port 2222
+  User agent
+```
+
+1. `ssh herdr`. The first connection shows the host key; the pod log has the same fingerprint
+   (`kubectl -n herdr logs deploy/herdr`).
+2. `claude` and log in. `gh auth login` for Git, with a fine-grained token for this repository only.
+   `herdr integration install claude` shows in Herdr when an agent waits for you.
+3. In Uptime Kuma, add a *TCP Port* monitor for `herdr-ssh.herdr.svc.cluster.local:2222`.
+
+**Daily:** `herdr --remote herdr` from the laptop, or `ssh herdr` and then `herdr`. A new
+image, a pod restart or a reboot stops the running agents. Herdr restores the workspaces, and
+`claude --continue` continues a conversation.
+
+Docker is not available in the pod. It would need a privileged pod, which is root on the Pi.
+
 ## Add a second Pi
 
 1. On the new board, do [setup.md](setup.md) step 3, up to and including the host scripts `01` and
@@ -530,6 +573,6 @@ availability.
 | Backups fail, and the rest-server pod is `Pending` | The SD card is not mounted (`findmnt /srv/backup`). Install the card again and run `sudo mount /srv/backup`. |
 | A large upload fails away from home, but works at home | The 100 MB request limit of Cloudflare. Use Tailscale. |
 | Tailscale is slow away from home | The connection uses a relay. Do the [Tailscale check](#check-tailscale). |
-| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv` and `web` can connect only to their own namespace, DNS, the backup server and the internet (`egress` policy in each app folder). Only Traefik can connect to Vaultwarden and Papra. Only Traefik and the website can connect into `monitoring`. Add the connection to the policy of that namespace. |
+| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv`, `web` and `herdr` can connect only to their own namespace, DNS, the backup server and the internet (`egress` policy in each app folder). Only Traefik can connect to Vaultwarden and Papra. Only Traefik and the website can connect into `monitoring`. Add the connection to the policy of that namespace. |
 | A NetworkPolicy has no effect | The k3s policy controller cannot read the firewall rules. On the Pi, `sudo journalctl -u k3s \| grep "Aborting sync"` shows it. Usually Tailscale runs in nftables mode: do the [Tailscale check](#check-tailscale). |
 | No Tailscale access after the subnet router restarts | Remove `platform/tailscale/connector-host-network.yaml` in Git, push, and delete the `ts-pi-lan-*` pod. At home, `sudo tailscale set --accept-routes=false` on the laptop gives access through the LAN. |

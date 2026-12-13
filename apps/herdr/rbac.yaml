@@ -1,0 +1,142 @@
+# What the agents in the Herdr pod (ServiceAccount herdr/agent) may do in the cluster.
+#
+#   Everywhere:          read (get, list, watch) and pod logs. Never Secrets.
+#   App namespaces:      also exec into pods, port-forward, delete pods and `kubectl rollout restart`.
+#   Changes to the apps: through Git. Argo CD self-heal reverts other changes anyway.
+#
+# Exec is the strong right: in a pod, an agent sees what that pod sees, including its Secrets as
+# environment variables or files. To remove it for one app, remove that namespace below.
+#
+# Built-in `view`: the namespaced resources (pods, deployments, services, configmaps, events, ...),
+# without Secrets, in every namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: herdr-agent-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: agent
+    namespace: herdr
+---
+# What `view` leaves out: cluster-scoped resources and the custom resources of the platform.
+# Explicit lists, never "*" in the core group, which would include Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: herdr-agent-read
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io, apiextensions.k8s.io, scheduling.k8s.io, admissionregistration.k8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles, clusterrolebindings, roles, rolebindings]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]          # kubectl top
+    resources: [nodes, pods]
+    verbs: [get, list]
+  # Argo CD, Sealed Secrets (only the encrypted form), cert-manager, k8up, Prometheus, Traefik,
+  # Tailscale, k3s Helm charts.
+  - apiGroups:
+      - argoproj.io
+      - bitnami.com
+      - cert-manager.io
+      - acme.cert-manager.io
+      - k8up.io
+      - monitoring.coreos.com
+      - traefik.io
+      - tailscale.com
+      - helm.cattle.io
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: herdr-agent-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: herdr-agent-read
+subjects:
+  - kind: ServiceAccount
+    name: agent
+    namespace: herdr
+---
+# Day-to-day operations, granted per app namespace by the RoleBindings below.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: herdr-agent-ops
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+  - apiGroups: [""]
+    resources: [pods/exec, pods/portforward]
+    verbs: [get, create]
+  - apiGroups: [apps]                    # rollout restart patches the pod template annotation
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: herdr-agent-ops
+  namespace: web
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: herdr-agent-ops }
+subjects: [{ kind: ServiceAccount, name: agent, namespace: herdr }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: herdr-agent-ops
+  namespace: vaultwarden
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: herdr-agent-ops }
+subjects: [{ kind: ServiceAccount, name: agent, namespace: herdr }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: herdr-agent-ops
+  namespace: papra
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: herdr-agent-ops }
+subjects: [{ kind: ServiceAccount, name: agent, namespace: herdr }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: herdr-agent-ops
+  namespace: dns
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: herdr-agent-ops }
+subjects: [{ kind: ServiceAccount, name: agent, namespace: herdr }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: herdr-agent-ops
+  namespace: tv
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: herdr-agent-ops }
+subjects: [{ kind: ServiceAccount, name: agent, namespace: herdr }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: herdr-agent-ops
+  namespace: share
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: herdr-agent-ops }
+subjects: [{ kind: ServiceAccount, name: agent, namespace: herdr }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: herdr-agent-ops
+  namespace: herdr
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: herdr-agent-ops }
+subjects: [{ kind: ServiceAccount, name: agent, namespace: herdr }]

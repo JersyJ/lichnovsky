@@ -116,6 +116,7 @@ through the CDN. The tunnel is part of the CDN.
 | Uptime | **Uptime Kuma** | Checks from the inside, and the public status page |
 | Heartbeat | **Cloudflare Worker** (each 5 minutes) | Sees from the outside when the full Pi is unavailable |
 | Backups | **k8up** (restic) → **restic rest-server** on the SD card | Encrypted, deduplicated snapshots each night, on a second device |
+| Coding agents | **Herdr** + Claude Code, SSH on `:2222` (LAN and Tailscale) | Agents keep working when the laptop disconnects. Herdr shows which agent waits for an answer. Read access to the cluster, operations in the app namespaces, changes through Git. |
 | Website | **Astro**, built by GitHub Actions into an nginx image (`web/`) | Static pages use few resources on the Pi, and Cloudflare caches them fully. Source, build and deployment are in one repository. |
 | Updates | **Renovate** | Pull requests for new chart and image versions. When you merge a pull request, Argo CD deploys it. |
 
@@ -140,6 +141,7 @@ The kubelet evicts pods when less than 256 MB is free. Thus, the real headroom i
 | `monitoring` | 1.55 GB | Prometheus 640 MB, Grafana 350 MB, Loki 190 MB, Uptime Kuma 175 MB |
 | `argocd` | 0.55 GB | Controller 400 MB |
 | Papra | 0.28 GB | |
+| `herdr` (not measured yet) | 0.4–1 GB | Herdr server 16 MB. Each Claude Code session approximately 250–400 MB. Limit 1 GiB. |
 | All other apps | 0.6 GB | Gokapi 16 MB (up to approximately 150 MB for each file during an upload), Vaultwarden 20 MB |
 
 The pods request 4.5 GB of approximately 7 GB that the scheduler can give (64 %).
@@ -180,7 +182,7 @@ Two apps are different:
 
 **Namespaces:** Platform components use names for their function (`networking`, `monitoring`,
 `tailscale`, `backups`). Apps use `web`, `vaultwarden`, `papra`, `dns` (AdGuard), `tv`, `share`
-(Gokapi) and `photos` (Immich). Jellyfin and the media stack share the namespace `tv`, because they
+(Gokapi), `herdr` and `photos` (Immich). Jellyfin and the media stack share the namespace `tv`, because they
 share the media volume. Uptime Kuma is in `monitoring`.
 
 A SealedSecret is encrypted for one namespace and one name. If you move an app to a different
