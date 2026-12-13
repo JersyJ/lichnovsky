@@ -46,7 +46,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: lingarr
-          image: ghcr.io/lingarr-translate/lingarr:1.4.1
+          image: ghcr.io/lingarr-translate/lingarr:1.5.0
           env:
             - { name: TZ, value: "Europe/Prague" }
             - { name: ASPNETCORE_URLS, value: "http://+:9876" }
