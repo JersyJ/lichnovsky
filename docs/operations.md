@@ -120,10 +120,10 @@ history. Because of this, k8up cannot prune. The CronJob `restic-prune`
 To run it immediately: `kubectl -n backups create job --from=cronjob/restic-prune restic-prune-now`.
 
 ```
-Vaultwarden ── vaultwarden backup (02:30) ──┐
-Immich DB ──── pg_dump (03:00) ─────────────┤
-Papra, Uptime Kuma, AdGuard, media, Gokapi ─┼──► k8up/restic (03:30-04:25) ──► rest-server ──► /srv/backup/restic/<ns>
-k3s etcd snapshots (each 12 h) ─────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
+Vaultwarden ── vaultwarden backup (02:30) ────────┐
+Immich DB ──── pg_dump (03:00) ───────────────────┤
+Papra, Uptime Kuma, AdGuard, media, Gokapi, Twin ─┼──► k8up/restic (03:30-04:25) ──► rest-server ──► /srv/backup/restic/<ns>
+k3s etcd snapshots (each 12 h) ───────────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
 ```
 
 | Data | Location | Frequency / retention |
@@ -131,7 +131,7 @@ k3s etcd snapshots (each 12 h) ─────────────┴──�
 | Manifests, configuration, sealed secrets | GitHub | Each push |
 | Private key of Sealed Secrets | Password manager and offline | After the installation, and again from time to time (the key changes each 30 days) |
 | restic password, Grafana password, k3s token | Password manager | When you make them |
-| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
+| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database, Twin inbox database | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
 | etcd (cluster state) | SD card | Each 12 hours. Keep 10. |
 | **No backup:** Prometheus and Loki data, Jellyfin configuration and media (also the downloads), Immich photo library, the files that Gokapi shares (they are in R2 and expire) | – | You can make them again, or they are too large for the card |
 
@@ -530,6 +530,6 @@ availability.
 | Backups fail, and the rest-server pod is `Pending` | The SD card is not mounted (`findmnt /srv/backup`). Install the card again and run `sudo mount /srv/backup`. |
 | A large upload fails away from home, but works at home | The 100 MB request limit of Cloudflare. Use Tailscale. |
 | Tailscale is slow away from home | The connection uses a relay. Do the [Tailscale check](#check-tailscale). |
-| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv` and `web` can connect only to their own namespace, DNS, the backup server and the internet (`egress` policy in each app folder). Only Traefik can connect to Vaultwarden and Papra. Only Traefik and the website can connect into `monitoring`. Add the connection to the policy of that namespace. |
+| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv` and `web` can connect only to their own namespace, DNS, the backup server and the internet (`egress` policy in each app folder). Pods in `twin` can do the same, but cannot connect to the internet. Only Traefik can connect to Vaultwarden, Papra and the Twin inbox. Only Traefik and the website can connect into `monitoring`. Add the connection to the policy of that namespace. |
 | A NetworkPolicy has no effect | The k3s policy controller cannot read the firewall rules. On the Pi, `sudo journalctl -u k3s \| grep "Aborting sync"` shows it. Usually Tailscale runs in nftables mode: do the [Tailscale check](#check-tailscale). |
 | No Tailscale access after the subnet router restarts | Remove `platform/tailscale/connector-host-network.yaml` in Git, push, and delete the `ts-pi-lan-*` pod. At home, `sudo tailscale set --accept-routes=false` on the laptop gives access through the LAN. |

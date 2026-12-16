@@ -180,7 +180,7 @@ Two apps are different:
 
 **Namespaces:** Platform components use names for their function (`networking`, `monitoring`,
 `tailscale`, `backups`). Apps use `web`, `vaultwarden`, `papra`, `dns` (AdGuard), `tv`, `share`
-(Gokapi) and `photos` (Immich). Jellyfin and the media stack share the namespace `tv`, because they
+(Gokapi), `twin` (Twin inbox) and `photos` (Immich). Jellyfin and the media stack share the namespace `tv`, because they
 share the media volume. Uptime Kuma is in `monitoring`.
 
 A SealedSecret is encrypted for one namespace and one name. If you move an app to a different

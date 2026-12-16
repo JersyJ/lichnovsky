@@ -1,0 +1,167 @@
+# Twin inbox: the web inbox of Dominik's assistant (private repo JersyJ/twin). The laptop worker
+# connects to it; the app itself calls nothing. Only at home and through Tailscale.
+# The image tag is set by hand: after a merge to main in JersyJ/twin, put its sha-<12 hex> here.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: twin-data
+  annotations:
+    k8up.io/backup: "true"
+  namespace: twin
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twin
+  namespace: twin
+  labels:
+    app: twin
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # SQLite: never run two writers at once
+  selector:
+    matchLabels:
+      app: twin
+  template:
+    metadata:
+      labels:
+        app: twin
+    spec:
+      automountServiceAccountToken: false   # the app never calls the Kubernetes API
+      imagePullSecrets:
+        - name: ghcr-pull                   # the image is private (scripts/seal.sh twin-ghcr)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: twin
+          image: ghcr.io/jersyj/twin:sha-9cbd743d1350
+          env:
+            - { name: TWIN_INBOX_ORIGIN, value: "https://twin.lichnovsky.eu" }
+            - { name: TWIN_INBOX_DATABASE, value: "/data/twin.db" }
+          envFrom:
+            - secretRef:
+                name: twin    # TWIN_INBOX_PASSWORD_HASH, TWIN_INBOX_SESSION_SECRET, TWIN_INBOX_WORKER_TOKEN
+          ports:
+            - name: http
+              containerPort: 8000
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: twin-data
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: twin
+  namespace: twin
+spec:
+  selector:
+    app: twin
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: twin
+  namespace: twin
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: twin.lichnovsky.eu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: twin
+                port:
+                  number: 80
+---
+# Incoming: only Traefik. Traffic from the Pi itself always passes (kubelet probes, kubectl port-forward).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: twin
+  namespace: twin
+spec:
+  podSelector:
+    matchLabels: { app: twin }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - port: 8000
+---
+# Outgoing: the app and its backup pods may talk to each other, DNS, the backup server and the
+# Kubernetes API (the k8up backup pods need it). No internet: the app calls nothing.
+# 192.168.50.244 is the Pi (node-ip in host/k3s-config.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress
+  namespace: twin
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: backups }
+          podSelector:
+            matchLabels: { app: rest-server }
+      ports:
+        - port: 8000
+    - to:
+        - ipBlock: { cidr: 192.168.50.244/32 }
+      ports:
+        - port: 6443

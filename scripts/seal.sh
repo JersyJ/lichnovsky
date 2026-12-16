@@ -13,12 +13,14 @@ discord() {
   printf %s "$url"
 }
 
-# seal <file> <namespace> <name> key=value...
+# seal <file> <namespace> <name> key=value...   (secret_type=<type> seal ... sets the Secret's type)
 seal() {
   local file=$1 ns=$2 name=$3 kv sealed; shift 3
   # Into a variable first: a failing kubeseal must not truncate an existing file.
   sealed=$({
-    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: %s\n  namespace: %s\ndata:\n' "$name" "$ns"
+    printf 'apiVersion: v1\nkind: Secret\n'
+    [[ -z ${secret_type:-} ]] || printf 'type: %s\n' "$secret_type"
+    printf 'metadata:\n  name: %s\n  namespace: %s\ndata:\n' "$name" "$ns"
     for kv in "$@"; do
       printf '  %s: %s\n' "${kv%%=*}" "$(printf %s "${kv#*=}" | openssl base64 -A)"
     done
@@ -87,6 +89,25 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     id=$(ask 'R2 Access Key ID'); secret=$(ask 'R2 Secret Access Key')
     seal apps/share/sealed-gokapi-r2.yaml share gokapi-r2 "access-key-id=$id" "secret-access-key=$secret" ;;
 
+  twin)                  # Twin inbox: asks for the login password twice (hash by `twin hash-password` from ~/twin),
+                         # generates the session secret and the worker token, and puts the token into ~/twin/.env
+    twin=${TWIN_DIR:-$HOME/twin}
+    hash=$(uv run --quiet --frozen --project "$twin" twin hash-password)
+    token=$(openssl rand -hex 32)
+    seal apps/twin/sealed-twin.yaml twin twin "TWIN_INBOX_PASSWORD_HASH=$hash" \
+      "TWIN_INBOX_SESSION_SECRET=$(openssl rand -hex 32)" "TWIN_INBOX_WORKER_TOKEN=$token"
+    (umask 077
+     { grep -Ev '^TWIN_(INBOX_URL|WORKER_TOKEN)=' "$twin/.env" 2>/dev/null || true
+       printf 'TWIN_INBOX_URL=https://twin.lichnovsky.eu\nTWIN_WORKER_TOKEN=%s\n' "$token"; } > "$twin/.env.new")
+    mv "$twin/.env.new" "$twin/.env"
+    echo "TWIN_INBOX_URL and TWIN_WORKER_TOKEN set in $twin/.env" ;;
+
+  twin-ghcr)             # GitHub -> Settings -> Developer settings -> Tokens (classic): only read:packages, with an expiry
+    user=$(ask 'GitHub user that owns the token'); token=$(ask 'GitHub token with read:packages')
+    auth=$(printf %s "$user:$token" | openssl base64 -A)
+    secret_type=kubernetes.io/dockerconfigjson \
+      seal apps/twin/sealed-ghcr-pull.yaml twin ghcr-pull ".dockerconfigjson={\"auths\":{\"ghcr.io\":{\"auth\":\"$auth\"}}}" ;;
+
   backups)               # one restic password + a rest-server login per namespace, generated together
     [[ -e platform/backups/secrets/sealed-rest-server-htpasswd.yaml ]] &&
       { echo "backup secrets exist; re-generating would lock you out of existing backups" >&2; exit 1; }
@@ -121,6 +142,6 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     seal platform/backups/secrets/sealed-rest-server-htpasswd.yaml backups rest-server-htpasswd "htpasswd=$htpasswd"
     echo "now add a Schedule for $ns (platform/backups/schedules.yaml) and allow it in rest-server's NetworkPolicy" ;;
 
-  *) echo "usage: $0 {cloudflare-api-token|cloudflared-token|grafana-admin|alertmanager-notify|argocd-notifications|tailscale-operator-oauth|vaultwarden|papra|media|media-notify|lingarr|share|backups|backup-prune|backup-namespace <ns>}" >&2
+  *) echo "usage: $0 {cloudflare-api-token|cloudflared-token|grafana-admin|alertmanager-notify|argocd-notifications|tailscale-operator-oauth|vaultwarden|papra|media|media-notify|lingarr|share|twin|twin-ghcr|backups|backup-prune|backup-namespace <ns>}" >&2
      exit 1 ;;
 esac

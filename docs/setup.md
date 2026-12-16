@@ -271,6 +271,8 @@ Then run `scripts/seal.sh <name>` for each secret:
 | `media-notify` | The same Discord webhook URL | Configarr puts it into the Discord connection of Sonarr, Radarr and Prowlarr. |
 | `lingarr` | The DeepL API key | Lingarr translates subtitles for Bazarr. A free key at [deepl.com/pro-api](https://www.deepl.com/pro-api) ends with `:fx`. |
 | `share` | The R2 access key ID and secret for Gokapi | Make the token in the dashboard: **R2 → Manage API tokens**, *Object Read & Write*, only for the bucket `lichnovsky-share` (step 5 makes the bucket). |
+| `twin` | The login password of the Twin inbox, two times | Needs the JersyJ/twin clone in `~/twin` (or `TWIN_DIR`). Writes the worker token into its `.env`. |
+| `twin-ghcr` | A GitHub user and its classic token with only `read:packages` | Pulls the private image `ghcr.io/jersyj/twin`. |
 | `backups` | None | Shows the **restic password** one time. Keep it in the password manager and on paper. The script refuses to run if backup secrets exist. It also seals the password for the weekly prune job. To seal only that one again, run `scripts/seal.sh backup-prune`. |
 
 The values do not go to the disk or to a command line. They go to `kubeseal` through stdin. Commit
