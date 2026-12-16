@@ -76,6 +76,13 @@
         "ghcr.io/jersyj/lichnovsky-web"
       ],
       "enabled": false
+    },
+    {
+      "description": "The Twin inbox image is private; its tag is bumped by hand after a merge in JersyJ/twin",
+      "matchPackageNames": [
+        "ghcr.io/jersyj/twin"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [

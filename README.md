@@ -23,6 +23,7 @@ a Raspberry Pi 5. Argo CD deploys it from this repository.
 | Sonarr (series), Radarr (movies) | https://sonarr.lichnovsky.eu, https://radarr.lichnovsky.eu | No | – |
 | Prowlarr (indexers), Bazarr (subtitles) | https://prowlarr.lichnovsky.eu, https://bazarr.lichnovsky.eu | No | – |
 | qBittorrent | https://qbit.lichnovsky.eu | No | – |
+| Twin inbox (the assistant's inbox, image from the private JersyJ/twin) | https://twin.lichnovsky.eu | No | – |
 | Immich (not deployed) | https://photos.lichnovsky.eu | Yes | No (the apps and share links need direct access) |
 
 All apps are also available at home and through Tailscale. For the details, refer to
