@@ -47,7 +47,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: twin
-          image: ghcr.io/jersyj/twin:sha-e91b6e13b68a
+          image: ghcr.io/jersyj/twin:sha-d3d706be88a3
           env:
             - { name: TWIN_INBOX_ORIGIN, value: "https://twin.lichnovsky.eu" }
             - { name: TWIN_INBOX_DATABASE, value: "/data/twin.db" }
