@@ -89,18 +89,20 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     id=$(ask 'R2 Access Key ID'); secret=$(ask 'R2 Secret Access Key')
     seal apps/share/sealed-gokapi-r2.yaml share gokapi-r2 "access-key-id=$id" "secret-access-key=$secret" ;;
 
-  twin)                  # Twin inbox: asks for the login password twice (hash by `twin hash-password` from ~/twin),
-                         # generates the session secret and the worker token, and puts the token into ~/twin/.env
+  twin)                  # Twin inbox: asks for username + password, generates session secret and work token,
+                         # seals accounts.toml + TWIN_INBOX_SESSION_SECRET, and saves the token to ~/.config/twin/work.token
     twin=${TWIN_DIR:-$HOME/twin}
+    user=$(ask 'Inbox username (e.g. lichndom)')
     hash=$(uv run --quiet --frozen --project "$twin" twin hash-password)
-    token=$(openssl rand -hex 32)
-    seal apps/twin/sealed-twin.yaml twin twin "TWIN_INBOX_PASSWORD_HASH=$hash" \
-      "TWIN_INBOX_SESSION_SECRET=$(openssl rand -hex 32)" "TWIN_INBOX_WORKER_TOKEN=$token"
-    (umask 077
-     { grep -Ev '^TWIN_(INBOX_URL|WORKER_TOKEN)=' "$twin/.env" 2>/dev/null || true
-       printf 'TWIN_INBOX_URL=https://twin.lichnovsky.eu\nTWIN_WORKER_TOKEN=%s\n' "$token"; } > "$twin/.env.new")
-    mv "$twin/.env.new" "$twin/.env"
-    echo "TWIN_INBOX_URL and TWIN_WORKER_TOKEN set in $twin/.env" ;;
+    token=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+    token_hash="sha256:$(printf %s "$token" | openssl dgst -sha256 -hex | awk '{print $NF}')"
+    accounts=$(printf '[users.%s]\nlabel = "%s"\npassword_hash = "%s"\n\n[users.%s.twins.work]\nlabel = "Work"\ntoken_hash = "%s"\n' \
+      "$user" "$user" "$hash" "$user" "$token_hash")
+    seal apps/twin/sealed-twin.yaml twin twin \
+      "TWIN_INBOX_SESSION_SECRET=$(openssl rand -hex 32)" "accounts.toml=$accounts"
+    mkdir -p "$HOME/.config/twin"
+    (umask 077; printf '%s\n' "$token" > "$HOME/.config/twin/work.token")
+    echo "Bearer token written to ~/.config/twin/work.token (0600)" ;;
 
   twin-ghcr)             # GitHub -> Settings -> Developer settings -> Tokens (classic): only read:packages, with an expiry
     user=$(ask 'GitHub user that owns the token'); token=$(ask 'GitHub token with read:packages')
