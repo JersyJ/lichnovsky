@@ -89,7 +89,7 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     id=$(ask 'R2 Access Key ID'); secret=$(ask 'R2 Secret Access Key')
     seal apps/share/sealed-gokapi-r2.yaml share gokapi-r2 "access-key-id=$id" "secret-access-key=$secret" ;;
 
-  twin)                  # Steward inbox: asks for username + password, generates session secret and work token,
+  steward)               # Steward inbox: asks for username + password, generates session secret and work token,
                          # seals accounts.toml + STEWARD_INBOX_SESSION_SECRET, and saves the token to ~/.config/steward/work.token
     steward=${STEWARD_DIR:-$HOME/steward}
     user=$(ask 'Inbox username (e.g. lichndom)')
@@ -98,17 +98,11 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     token_hash="sha256:$(printf %s "$token" | openssl dgst -sha256 -hex | awk '{print $NF}')"
     accounts=$(printf '[users.%s]\nlabel = "%s"\npassword_hash = "%s"\n\n[users.%s.stewards.work]\nlabel = "Work"\ntoken_hash = "%s"\n' \
       "$user" "$user" "$hash" "$user" "$token_hash")
-    seal apps/twin/sealed-twin.yaml twin twin \
+    seal apps/steward/sealed-steward.yaml steward steward \
       "STEWARD_INBOX_SESSION_SECRET=$(openssl rand -hex 32)" "accounts.toml=$accounts"
     mkdir -p "$HOME/.config/steward"
     (umask 077; printf '%s\n' "$token" > "$HOME/.config/steward/work.token")
     echo "Bearer token written to ~/.config/steward/work.token (0600)" ;;
-
-  twin-ghcr)             # GitHub -> Settings -> Developer settings -> Tokens (classic): only read:packages, with an expiry
-    user=$(ask 'GitHub user that owns the token'); token=$(ask 'GitHub token with read:packages')
-    auth=$(printf %s "$user:$token" | openssl base64 -A)
-    secret_type=kubernetes.io/dockerconfigjson \
-      seal apps/twin/sealed-ghcr-pull.yaml twin ghcr-pull ".dockerconfigjson={\"auths\":{\"ghcr.io\":{\"auth\":\"$auth\"}}}" ;;
 
   backups)               # one restic password + a rest-server login per namespace, generated together
     [[ -e platform/backups/secrets/sealed-rest-server-htpasswd.yaml ]] &&
@@ -144,6 +138,6 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     seal platform/backups/secrets/sealed-rest-server-htpasswd.yaml backups rest-server-htpasswd "htpasswd=$htpasswd"
     echo "now add a Schedule for $ns (platform/backups/schedules.yaml) and allow it in rest-server's NetworkPolicy" ;;
 
-  *) echo "usage: $0 {cloudflare-api-token|cloudflared-token|grafana-admin|alertmanager-notify|argocd-notifications|tailscale-operator-oauth|vaultwarden|papra|media|media-notify|lingarr|share|twin|twin-ghcr|backups|backup-prune|backup-namespace <ns>}" >&2
+  *) echo "usage: $0 {cloudflare-api-token|cloudflared-token|grafana-admin|alertmanager-notify|argocd-notifications|tailscale-operator-oauth|vaultwarden|papra|media|media-notify|lingarr|share|steward|backups|backup-prune|backup-namespace <ns>}" >&2
      exit 1 ;;
 esac

@@ -1,14 +1,12 @@
-# Steward inbox: the web inbox of Dominik's work steward (JersyJ/steward). The laptop daemon dials
-# outbound over WSS /api/ws; the app itself calls out only to send web push notifications. Only at home
-# and through Tailscale.
+# Steward inbox: the web inbox of Dominik's work steward (public repo JersyJ/steward). The laptop daemon
+# dials outbound over WSS /api/ws; the app itself calls out only to send web push notifications. Only at
+# home and through Tailscale.
 # The image tag is set by hand: after a merge to main in JersyJ/steward, put its sha-<12 hex> here.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: twin-data
-  annotations:
-    k8up.io/backup: "true"
-  namespace: twin
+  name: steward-data
+  namespace: steward
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-path
@@ -19,26 +17,24 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: twin
-  namespace: twin
+  name: steward
+  namespace: steward
   labels:
-    app: twin
+    app: steward
 spec:
   replicas: 1
   strategy:
     type: Recreate          # SQLite: never run two writers at once
   selector:
     matchLabels:
-      app: twin
+      app: steward
   template:
     metadata:
       labels:
-        app: twin
+        app: steward
     spec:
       automountServiceAccountToken: false   # the app never calls the Kubernetes API
       terminationGracePeriodSeconds: 15
-      imagePullSecrets:
-        - name: ghcr-pull                   # the image is private (scripts/seal.sh twin-ghcr)
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -47,7 +43,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: twin
+        - name: steward
           image: ghcr.io/jersyj/steward:sha-e4d563d820f0
           env:
             - { name: STEWARD_INBOX_ORIGIN, value: "https://steward.lichnovsky.eu" }
@@ -55,22 +51,14 @@ spec:
             - { name: STEWARD_INBOX_STATE_DB, value: "/data/state.db" }
             - { name: STEWARD_INBOX_MIRROR_DB, value: "/tmp/steward-mirror.db" }
             - { name: STEWARD_INBOX_OFFLINE_PUSH_MINUTES, value: "15" }
-            - { name: STEWARD_INBOX_VAPID_SUBJECT, value: "https://steward.lichnovsky.eu" }
             - name: STEWARD_INBOX_SESSION_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: twin
+                  name: steward
                   key: STEWARD_INBOX_SESSION_SECRET
-            - name: STEWARD_INBOX_VAPID_PRIVATE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: twin-push
-                  key: TWIN_INBOX_VAPID_PRIVATE_KEY
-            - name: STEWARD_INBOX_VAPID_PUBLIC_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: twin-push
-                  key: TWIN_INBOX_VAPID_PUBLIC_KEY
+          envFrom:
+            - secretRef:
+                name: steward-push   # STEWARD_INBOX_VAPID_PRIVATE_KEY, _PUBLIC_KEY, _SUBJECT
           ports:
             - name: http
               containerPort: 8000
@@ -96,13 +84,13 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: twin-data
+            claimName: steward-data
         - name: tmp
           emptyDir:
             medium: Memory
         - name: accounts
           secret:
-            secretName: twin
+            secretName: steward
             items:
               - key: accounts.toml
                 path: accounts.toml
@@ -110,11 +98,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: twin
-  namespace: twin
+  name: steward
+  namespace: steward
 spec:
   selector:
-    app: twin
+    app: steward
   ports:
     - name: http
       port: 80
@@ -123,8 +111,8 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: twin
-  namespace: twin
+  name: steward
+  namespace: steward
 spec:
   ingressClassName: traefik
   rules:
@@ -135,21 +123,20 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: twin
+                name: steward
                 port:
                   number: 80
 ---
 # Incoming: only Traefik. Traffic from the Pi itself always passes (kubelet probes, kubectl port-forward).
-# Outgoing, on top of the egress policy below: HTTPS to the internet, for the web push services (Apple,
-# Google, Mozilla). Not to the home LAN or other private ranges.
+# Outgoing: DNS plus HTTPS to the internet (for web push services: Apple, Google, Mozilla), never to LAN/private ranges.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: twin
-  namespace: twin
+  name: steward
+  namespace: steward
 spec:
   podSelector:
-    matchLabels: { app: twin }
+    matchLabels: { app: steward }
   policyTypes: ["Ingress", "Egress"]
   ingress:
     - from:
@@ -161,27 +148,6 @@ spec:
         - port: 8000
   egress:
     - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
-      ports:
-        - { port: 443, protocol: TCP }
----
-# Outgoing: the app and its backup pods may talk to each other, DNS, the backup server and the
-# Kubernetes API (the k8up backup pods need it). The internet only from the app, over HTTPS (policy twin).
-# 192.168.50.244 is the Pi (node-ip in host/k3s-config.yaml).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: egress
-  namespace: twin
-spec:
-  podSelector: {}
-  policyTypes: ["Egress"]
-  egress:
-    - to:
-        - podSelector: {}
-    - to:
         - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: kube-system }
           podSelector:
@@ -190,13 +156,8 @@ spec:
         - { port: 53, protocol: UDP }
         - { port: 53, protocol: TCP }
     - to:
-        - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: backups }
-          podSelector:
-            matchLabels: { app: rest-server }
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
       ports:
-        - port: 8000
-    - to:
-        - ipBlock: { cidr: 192.168.50.244/32 }
-      ports:
-        - port: 6443
+        - { port: 443, protocol: TCP }
