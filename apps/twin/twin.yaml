@@ -36,6 +36,7 @@ spec:
         app: twin
     spec:
       automountServiceAccountToken: false   # the app never calls the Kubernetes API
+      terminationGracePeriodSeconds: 15
       imagePullSecrets:
         - name: ghcr-pull                   # the image is private (scripts/seal.sh twin-ghcr)
       securityContext:
@@ -47,13 +48,19 @@ spec:
           type: RuntimeDefault
       containers:
         - name: twin
-          image: ghcr.io/jersyj/twin:sha-d3d706be88a3
+          image: ghcr.io/jersyj/twin:sha-eb0e31c20578
           env:
             - { name: TWIN_INBOX_ORIGIN, value: "https://twin.lichnovsky.eu" }
-            - { name: TWIN_INBOX_DATABASE, value: "/data/twin.db" }
+            - { name: TWIN_INBOX_ACCOUNTS_FILE, value: "/etc/twin/accounts.toml" }
+            - { name: TWIN_INBOX_STATE_DB, value: "/data/state.db" }
+            - { name: TWIN_INBOX_MIRROR_DB, value: "/tmp/twin-mirror.db" }
+            - { name: TWIN_INBOX_OFFLINE_PUSH_MINUTES, value: "15" }
+            - name: TWIN_INBOX_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: twin
+                  key: TWIN_INBOX_SESSION_SECRET
           envFrom:
-            - secretRef:
-                name: twin    # TWIN_INBOX_PASSWORD_HASH, TWIN_INBOX_SESSION_SECRET, TWIN_INBOX_WORKER_TOKEN
             - secretRef:
                 name: twin-push   # TWIN_INBOX_VAPID_PRIVATE_KEY, TWIN_INBOX_VAPID_PUBLIC_KEY, TWIN_INBOX_VAPID_SUBJECT
           ports:
@@ -62,6 +69,7 @@ spec:
           volumeMounts:
             - { name: data, mountPath: /data }
             - { name: tmp, mountPath: /tmp }
+            - { name: accounts, mountPath: /etc/twin, readOnly: true }
           readinessProbe:
             httpGet: { path: /health, port: http }
             periodSeconds: 10
@@ -82,7 +90,14 @@ spec:
           persistentVolumeClaim:
             claimName: twin-data
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            medium: Memory
+        - name: accounts
+          secret:
+            secretName: twin
+            items:
+              - key: accounts.toml
+                path: accounts.toml
 ---
 apiVersion: v1
 kind: Service
