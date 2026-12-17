@@ -78,9 +78,9 @@
       "enabled": false
     },
     {
-      "description": "The Twin inbox image is private; its tag is bumped by hand after a merge in JersyJ/twin",
+      "description": "The Steward inbox image tag is bumped by hand after a merge in JersyJ/steward",
       "matchPackageNames": [
-        "ghcr.io/jersyj/twin"
+        "ghcr.io/jersyj/steward"
       ],
       "enabled": false
     }
