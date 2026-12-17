@@ -89,20 +89,20 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     id=$(ask 'R2 Access Key ID'); secret=$(ask 'R2 Secret Access Key')
     seal apps/share/sealed-gokapi-r2.yaml share gokapi-r2 "access-key-id=$id" "secret-access-key=$secret" ;;
 
-  twin)                  # Twin inbox: asks for username + password, generates session secret and work token,
-                         # seals accounts.toml + TWIN_INBOX_SESSION_SECRET, and saves the token to ~/.config/twin/work.token
-    twin=${TWIN_DIR:-$HOME/twin}
+  twin)                  # Steward inbox: asks for username + password, generates session secret and work token,
+                         # seals accounts.toml + STEWARD_INBOX_SESSION_SECRET, and saves the token to ~/.config/steward/work.token
+    steward=${STEWARD_DIR:-$HOME/steward}
     user=$(ask 'Inbox username (e.g. lichndom)')
-    hash=$(uv run --quiet --frozen --project "$twin" twin hash-password)
+    hash=$(uv run --quiet --frozen --project "$steward" steward hash-password)
     token=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
     token_hash="sha256:$(printf %s "$token" | openssl dgst -sha256 -hex | awk '{print $NF}')"
-    accounts=$(printf '[users.%s]\nlabel = "%s"\npassword_hash = "%s"\n\n[users.%s.twins.work]\nlabel = "Work"\ntoken_hash = "%s"\n' \
+    accounts=$(printf '[users.%s]\nlabel = "%s"\npassword_hash = "%s"\n\n[users.%s.stewards.work]\nlabel = "Work"\ntoken_hash = "%s"\n' \
       "$user" "$user" "$hash" "$user" "$token_hash")
     seal apps/twin/sealed-twin.yaml twin twin \
-      "TWIN_INBOX_SESSION_SECRET=$(openssl rand -hex 32)" "accounts.toml=$accounts"
-    mkdir -p "$HOME/.config/twin"
-    (umask 077; printf '%s\n' "$token" > "$HOME/.config/twin/work.token")
-    echo "Bearer token written to ~/.config/twin/work.token (0600)" ;;
+      "STEWARD_INBOX_SESSION_SECRET=$(openssl rand -hex 32)" "accounts.toml=$accounts"
+    mkdir -p "$HOME/.config/steward"
+    (umask 077; printf '%s\n' "$token" > "$HOME/.config/steward/work.token")
+    echo "Bearer token written to ~/.config/steward/work.token (0600)" ;;
 
   twin-ghcr)             # GitHub -> Settings -> Developer settings -> Tokens (classic): only read:packages, with an expiry
     user=$(ask 'GitHub user that owns the token'); token=$(ask 'GitHub token with read:packages')
