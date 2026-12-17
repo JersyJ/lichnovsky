@@ -1,7 +1,7 @@
-# Twin inbox: the web inbox of Dominik's assistant (private repo JersyJ/twin). The laptop worker
-# connects to it; the app itself calls out only to send web push notifications. Only at home and
-# through Tailscale.
-# The image tag is set by hand: after a merge to main in JersyJ/twin, put its sha-<12 hex> here.
+# Steward inbox: the web inbox of Dominik's work steward (JersyJ/steward). The laptop daemon dials
+# outbound over WSS /api/ws; the app itself calls out only to send web push notifications. Only at home
+# and through Tailscale.
+# The image tag is set by hand: after a merge to main in JersyJ/steward, put its sha-<12 hex> here.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -48,28 +48,36 @@ spec:
           type: RuntimeDefault
       containers:
         - name: twin
-          image: ghcr.io/jersyj/twin:sha-eb0e31c20578
+          image: ghcr.io/jersyj/steward:sha-e4d563d820f0
           env:
-            - { name: TWIN_INBOX_ORIGIN, value: "https://twin.lichnovsky.eu" }
-            - { name: TWIN_INBOX_ACCOUNTS_FILE, value: "/etc/twin/accounts.toml" }
-            - { name: TWIN_INBOX_STATE_DB, value: "/data/state.db" }
-            - { name: TWIN_INBOX_MIRROR_DB, value: "/tmp/twin-mirror.db" }
-            - { name: TWIN_INBOX_OFFLINE_PUSH_MINUTES, value: "15" }
-            - name: TWIN_INBOX_SESSION_SECRET
+            - { name: STEWARD_INBOX_ORIGIN, value: "https://steward.lichnovsky.eu" }
+            - { name: STEWARD_INBOX_ACCOUNTS_FILE, value: "/etc/steward/accounts.toml" }
+            - { name: STEWARD_INBOX_STATE_DB, value: "/data/state.db" }
+            - { name: STEWARD_INBOX_MIRROR_DB, value: "/tmp/steward-mirror.db" }
+            - { name: STEWARD_INBOX_OFFLINE_PUSH_MINUTES, value: "15" }
+            - { name: STEWARD_INBOX_VAPID_SUBJECT, value: "https://steward.lichnovsky.eu" }
+            - name: STEWARD_INBOX_SESSION_SECRET
               valueFrom:
                 secretKeyRef:
                   name: twin
-                  key: TWIN_INBOX_SESSION_SECRET
-          envFrom:
-            - secretRef:
-                name: twin-push   # TWIN_INBOX_VAPID_PRIVATE_KEY, TWIN_INBOX_VAPID_PUBLIC_KEY, TWIN_INBOX_VAPID_SUBJECT
+                  key: STEWARD_INBOX_SESSION_SECRET
+            - name: STEWARD_INBOX_VAPID_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: twin-push
+                  key: TWIN_INBOX_VAPID_PRIVATE_KEY
+            - name: STEWARD_INBOX_VAPID_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: twin-push
+                  key: TWIN_INBOX_VAPID_PUBLIC_KEY
           ports:
             - name: http
               containerPort: 8000
           volumeMounts:
             - { name: data, mountPath: /data }
             - { name: tmp, mountPath: /tmp }
-            - { name: accounts, mountPath: /etc/twin, readOnly: true }
+            - { name: accounts, mountPath: /etc/steward, readOnly: true }
           readinessProbe:
             httpGet: { path: /health, port: http }
             periodSeconds: 10
@@ -120,7 +128,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: twin.lichnovsky.eu
+    - host: steward.lichnovsky.eu
       http:
         paths:
           - path: /
