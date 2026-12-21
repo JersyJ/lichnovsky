@@ -280,9 +280,9 @@ the `sealed-*.yaml` files and push. Argo CD applies them in approximately 3 minu
 
 ### After the first sync
 
-1. **Back up the Sealed Secrets key** into the password manager, then delete the file. The key
-   changes each 30 days, and the controller keeps the old keys. Thus, do this again from time to
-   time:
+1. **Back up the Sealed Secrets key** into the password manager, then delete the file. Automatic
+   30-day rotation is disabled (`keyrenewperiod: "0"`), so this single backup stays valid until you
+   intentionally rotate the key:
    ```bash
    (umask 077; kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key \
      -o yaml > ~/sealed-secrets-key.backup.yaml)

@@ -122,6 +122,64 @@ spec:
                 port:
                   number: 80
 ---
+# Consistent SQLite snapshot before k8up runs (03:40); avoids copying a torn WAL-mode database.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: papra-sqlite-snapshot
+  namespace: papra
+spec:
+  schedule: "40 2 * * *"
+  timeZone: Europe/Prague
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: snapshot
+              image: keinos/sqlite3:3.55.0
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  db=/app/app-data/db/db.sqlite
+                  rm -f "${db}.backup.tmp"
+                  sqlite3 -cmd ".timeout 30000" "$db" "VACUUM INTO '${db}.backup.tmp'"
+                  sqlite3 "${db}.backup.tmp" "PRAGMA integrity_check;" | grep -qx ok
+                  mv -f "${db}.backup.tmp" "${db}.backup"
+              env:
+                - { name: TMPDIR, value: /tmp }
+              volumeMounts:
+                - { name: data, mountPath: /app/app-data }
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 128Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: papra-data
+            - name: tmp
+              emptyDir: {}
+---
 # Incoming: only Traefik. Without this, any pod could call the app directly: without Cloudflare
 # Access and its rate limit, and with a client IP of its choice in X-Forwarded-For.
 # Traffic from the Pi itself always passes (kubelet probes, kubectl port-forward).

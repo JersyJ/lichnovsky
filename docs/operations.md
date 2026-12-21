@@ -122,18 +122,18 @@ history. Because of this, k8up cannot prune. The CronJob `restic-prune`
 To run it immediately: `kubectl -n backups create job --from=cronjob/restic-prune restic-prune-now`.
 
 ```
-Vaultwarden ── vaultwarden backup (02:30) ────────┐
-Immich DB ──── pg_dump (03:00) ───────────────────┤
-Papra, Uptime Kuma, AdGuard, media, Gokapi ───────┼──► k8up/restic (03:30-04:35) ──► rest-server ──► /srv/backup/restic/<ns>
-k3s etcd snapshots (each 12 h) ───────────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
+Vaultwarden, Papra, Gokapi, Steward ── SQLite snapshots (02:30-02:50) ─┐
+Immich DB ──────────────────────────── pg_dump (03:00) ────────────────┤
+Uptime Kuma, AdGuard, media (*arr zips) ───────────────────────────────┼──► k8up/restic (03:30-04:30) ──► rest-server ──► /srv/backup/restic/<ns>
+k3s etcd snapshots (each 12 h) ────────────────────────────────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
 ```
 
 | Data | Location | Frequency / retention |
 |---|---|---|
 | Manifests, configuration, sealed secrets | GitHub | Each push |
-| Private key of Sealed Secrets | Password manager and offline | After the installation, and again from time to time (the key changes each 30 days) |
+| Private key of Sealed Secrets | Password manager and offline | Once after installation (automatic 30-day rotation is disabled; back up again only after intentional manual rotation) |
 | restic password, Grafana password, k3s token | Password manager | When you make them |
-| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
+| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database, Steward inbox state | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
 | etcd (cluster state) | SD card | Each 12 hours. Keep 10. |
 | **No backup:** Prometheus and Loki data, Jellyfin configuration and media (also the downloads), Immich photo library, the files that Gokapi shares (they are in R2 and expire) | – | You can make them again, or they are too large for the card |
 
@@ -202,6 +202,16 @@ Do a restore test each quarter. If you do not test a backup, you do not know tha
   2. In the restored volume, copy the applicable `db_<timestamp>.sqlite3` over `db.sqlite3`.
   3. Delete `db.sqlite3-wal` and `db.sqlite3-shm`.
   4. Start the pod again.
+- **Papra, Gokapi, and Steward (SQLite snapshots):**
+  Each app runs a nightly `VACUUM INTO` snapshot CronJob before k8up (`db.sqlite.backup` in Papra,
+  `gokapi.sqlite.backup` in Gokapi, `state.db.backup` in Steward). To restore cleanly:
+  1. Scale the Deployment to `0`.
+  2. Replace the live database file with its `.backup` file and delete any `*-wal` and `*-shm` files.
+  3. Scale the Deployment back to `1`.
+- **Media stack (`*arr` apps):**
+  Sonarr, Radarr, Prowlarr, and Bazarr write consistent scheduled zip backups into
+  `/config/Backups/scheduled` automatically, which k8up includes in the `tv` backup. Restore from a
+  scheduled zip via the app's System → Backup UI if the live SQLite database is ever torn.
 - **Loss of the full NVMe:**
   1. Install a new SSD.
   2. Do [setup.md](setup.md) steps 3–6. Restore the Sealed Secrets key before you give control to
