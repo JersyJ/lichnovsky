@@ -6,6 +6,7 @@ metadata:
   name: seerr-config
   namespace: tv
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     k8up.io/backup: "true"
 spec:
   accessModes: ["ReadWriteOnce"]

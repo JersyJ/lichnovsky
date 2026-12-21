@@ -3,6 +3,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: immich-library
   namespace: photos
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
   # Not backed up yet (too big for the SD card). With a bigger backup disk: k8up.io/backup: "true"
 spec:
   accessModes: ["ReadWriteOnce"]

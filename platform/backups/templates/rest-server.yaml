@@ -7,6 +7,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: backup-restic
   namespace: backups
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-backup

@@ -503,6 +503,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: configarr-repos
   namespace: tv
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-path

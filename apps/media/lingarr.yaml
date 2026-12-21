@@ -2,14 +2,15 @@
 # 500,000 characters a month, about 20,000 per episode or movie). Bazarr translates only when you
 # select Translate on a subtitle; nothing runs by itself.
 # No Ingress and no login: only Bazarr may connect (NetworkPolicy below). After a new config volume,
-# run scripts/lingarr-setup.sh one time: it finishes the onboarding and stores the DeepL key from
-# the Secret `lingarr` (Lingarr 1.4.1 ignores DEEPL_API_KEY in the env). The other settings are in
-# the env, and the script can recreate the key, thus the volume needs no backup.
+# run scripts/lingarr-setup.sh (or configure via UI) to finish onboarding and store the DeepL key.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: lingarr-config
   namespace: tv
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    k8up.io/backup: "true"
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-path
