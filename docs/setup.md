@@ -296,9 +296,10 @@ the `sealed-*.yaml` files and push. Argo CD applies them in approximately 3 minu
 
 ### AdGuard Home
 
-1. Open `http://192.168.50.244:3000` for the setup wizard. Set the web interface to *all
-   interfaces, port 3000*. Set the DNS server to *all interfaces, port 53*. Ports 80 and 443 belong
-   to Traefik. Make the admin account.
+1. Because `ufw` blocks direct LAN access to `:3000`, forward the setup port once with
+   `kubectl -n dns port-forward svc/adguard-web 3000:3000` and open `http://localhost:3000` for
+   the setup wizard. Set the web interface to *all interfaces, port 3000*. Set the DNS server to
+   *all interfaces, port 53*. Ports 80 and 443 belong to Traefik. Make the admin account.
 2. **Filters → DNS rewrites:** Add `lichnovsky.eu` → `192.168.50.244` and `*.lichnovsky.eu` →
    `192.168.50.244`. If a subdomain moves to a different server, add a more specific rewrite for
    it.

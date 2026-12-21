@@ -137,7 +137,8 @@ The kubelet evicts pods when less than 256 MB is free. Thus, the real headroom i
 |---|---|---|
 | k3s (API server, etcd, kubelet) | 1.25 GB | |
 | `tv` (Jellyfin, media stack) | 1.6 GB | Jellyfin 420 MB, Seerr, Radarr, Bazarr, Prowlarr, Sonarr 180–220 MB each, FlareSolverr 150 MB, qBittorrent 35 MB |
-| `monitoring` | 1.55 GB | Prometheus 640 MB, Grafana 350 MB, Loki 190 MB, Uptime Kuma 175 MB |
+| `monitoring` | 1.38 GB | Prometheus 640 MB, Grafana 350 MB, Loki 190 MB |
+| `status` | 0.18 GB | Uptime Kuma 175 MB |
 | `argocd` | 0.55 GB | Controller 400 MB |
 | Papra | 0.28 GB | |
 | All other apps | 0.6 GB | Gokapi 16 MB (up to approximately 150 MB for each file during an upload), Vaultwarden 20 MB |
@@ -180,8 +181,9 @@ Two apps are different:
 
 **Namespaces:** Platform components use names for their function (`networking`, `monitoring`,
 `tailscale`, `backups`). Apps use `web`, `vaultwarden`, `papra`, `dns` (AdGuard), `tv`, `share`
-(Gokapi), `steward` (Steward inbox) and `photos` (Immich). Jellyfin and the media stack share the namespace `tv`, because they
-share the media volume. Uptime Kuma is in `monitoring`.
+(Gokapi), `status` (Uptime Kuma), `steward` (Steward inbox) and `photos` (Immich). Jellyfin and
+the media stack share the namespace `tv`, because they share the media volume. Uptime Kuma runs in
+its own `status` namespace (`baseline` Pod Security) instead of `privileged` `monitoring`.
 
 A SealedSecret is encrypted for one namespace and one name. If you move an app to a different
 namespace, you must seal its secrets again.
