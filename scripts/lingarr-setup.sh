@@ -10,6 +10,8 @@ set -euo pipefail
 code='
 import json, sys, urllib.request, urllib.error
 key = sys.stdin.read().strip()
+if not key:
+    sys.exit("empty DEEPL_API_KEY on stdin")
 def call(path, body=None, method=None):
     data = None if body is None else json.dumps(body).encode()
     headers = {} if body is None else {"Content-Type": "application/json"}
@@ -20,8 +22,10 @@ def call(path, body=None, method=None):
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()
 
-onboarding, _ = call("/api/auth/onboarding", {"enableUserAuth": "false"})
-print("onboarding:", {200: "done", 409: "was already done"}.get(onboarding, onboarding))
+onboarding, raw = call("/api/auth/onboarding", {"enableUserAuth": "false"})
+if onboarding not in (200, 409):
+    sys.exit(f"onboarding FAILED ({onboarding}): {raw[:300]}")
+print("onboarding:", "done" if onboarding == 200 else "was already done")
 
 status, raw = call("/api/translationservice")
 if status != 200:
