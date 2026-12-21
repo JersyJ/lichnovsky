@@ -202,7 +202,7 @@ step 6, because
 
 ### Install Argo CD
 
-Install Argo CD with the same chart version (`argocd/00-argocd.yaml`) and values that it uses later
+Install Argo CD with the same chart version (`argocd/argocd.yaml`) and values that it uses later
 to manage itself:
 
 ```bash
