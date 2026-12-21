@@ -14,4 +14,4 @@ resources:
 images:
   - name: web
     newName: ghcr.io/jersyj/lichnovsky-web
-    newTag: "sha-5c43974afe1d"
+    newTag: "sha-cf9e08715c23"
