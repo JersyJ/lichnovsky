@@ -56,7 +56,7 @@ spec:
       priorityClassName: system-cluster-critical   # DNS for the whole house: evict it last
       containers:
         - name: adguard
-          image: adguard/adguardhome:v0.107.80
+          image: adguard/adguardhome:v1.0.3
           ports:
             - { name: dns-udp, containerPort: 53, protocol: UDP }
             - { name: dns-tcp, containerPort: 53, protocol: TCP }
