@@ -27,3 +27,7 @@ output "dnssec_keydata" {
     public_key = cloudflare_zone_dnssec.this.public_key
   }
 }
+
+output "r2_endpoint" {
+  value = "https://${var.account_id}.r2.cloudflarestorage.com"
+}

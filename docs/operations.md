@@ -233,14 +233,16 @@ Immich operates **without machine learning**, because of the RAM (refer to
 - **Available:** backup from the phones, timeline, albums, sharing, the map, and search by date,
   location and camera.
 
-1. Run `git mv argocd/later/immich/*.yaml argocd/ && git commit -m "feat: enable Immich" && git push`.
-2. Open `https://photos.lichnovsky.eu`. The first user becomes the admin.
-3. Disable machine learning: **Administration → Settings → Machine Learning**. There is no
+1. Set `public_services.photos.enabled = true` in `cloudflare/tunnel.tf` and run
+   `tofu -chdir=cloudflare apply` to publish `photos.lichnovsky.eu`.
+2. Run `git mv argocd/later/immich/*.yaml argocd/ && git commit -m "feat: enable Immich" && git push`.
+3. Open `https://photos.lichnovsky.eu`. The first user becomes the admin.
+4. Disable machine learning: **Administration → Settings → Machine Learning**. There is no
    machine-learning container, thus the jobs can only fail.
-4. Disable the database backup of Immich: **Administration → Settings → Backup Settings**. This
+5. Disable the database backup of Immich: **Administration → Settings → Backup Settings**. This
    backup uses `pg_dumpall`, which needs a Postgres superuser. Thus, it fails each night. Instead, a
    CronJob runs `pg_dump` at 03:00, and k8up backs up the dump.
-5. For the first import, set the thumbnail concurrency to 1–2 (**Administration → Jobs**). Import
+6. For the first import, set the thumbnail concurrency to 1–2 (**Administration → Jobs**). Import
    on the LAN, and let the import run during the night.
 
 **Machine learning later, without the RAM of the Pi:** Run the `immich-machine-learning` container

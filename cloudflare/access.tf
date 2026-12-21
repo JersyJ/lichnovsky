@@ -6,25 +6,38 @@ resource "cloudflare_zero_trust_access_policy" "owner" {
   session_duration = "24h"
 }
 
-locals {
-  protected_apps = {
-    "Argo CD"     = "argocd.${var.domain}"
-    "Grafana"     = "grafana.${var.domain}"
-    "Papra"       = "papra.${var.domain}"
-    "Uptime Kuma" = "status.${var.domain}"
-    # Only the admin page: protecting all of vault. would break the Bitwarden apps.
-    "Vaultwarden admin" = "vault.${var.domain}/admin"
-    # photos. (Immich) is intentionally NOT behind Access: its apps and share links need direct access.
-  }
+moved {
+  from = cloudflare_zero_trust_access_application.admin["Argo CD"]
+  to   = cloudflare_zero_trust_access_application.admin["argocd"]
+}
+
+moved {
+  from = cloudflare_zero_trust_access_application.admin["Grafana"]
+  to   = cloudflare_zero_trust_access_application.admin["grafana"]
+}
+
+moved {
+  from = cloudflare_zero_trust_access_application.admin["Papra"]
+  to   = cloudflare_zero_trust_access_application.admin["papra"]
+}
+
+moved {
+  from = cloudflare_zero_trust_access_application.admin["Uptime Kuma"]
+  to   = cloudflare_zero_trust_access_application.admin["status"]
+}
+
+moved {
+  from = cloudflare_zero_trust_access_application.admin["Vaultwarden admin"]
+  to   = cloudflare_zero_trust_access_application.admin["vault_admin"]
 }
 
 resource "cloudflare_zero_trust_access_application" "admin" {
   for_each = local.protected_apps
 
   account_id       = var.account_id
-  name             = each.key
+  name             = each.value.name
   type             = "self_hosted"
-  domain           = each.value
+  domain           = each.value.domain
   session_duration = "24h"
 
   policies = [{

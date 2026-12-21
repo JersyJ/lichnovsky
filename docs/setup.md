@@ -502,7 +502,8 @@ The setup wizard of Gokapi has no login. Thus, do the wizard at home, before the
    Discord cannot show it. R2 encrypts the stored data anyway.
 7. Open `https://share.lichnovsky.eu` and log in. Under *Users*, make an account for each person who can upload. Give these accounts the
    permission to upload, but not the admin permissions.
-8. Make the name public: in `cloudflare/tunnel.tf`, add `"share.${var.domain}"` to `public_hosts`.
+8. Make the name public: in `cloudflare/tunnel.tf`, set `public_services.share.enabled = true` and
+   run `tofu -chdir=cloudflare apply`.
    Run `tofu -chdir=cloudflare apply`.
 9. If you did not do it in step 5: in Cloudflare, add the budget alert of $0.01 (refer to
    [cloudflare/README.md](../cloudflare/README.md), step 5). Then you get an e-mail if R2 goes over
