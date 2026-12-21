@@ -1,4 +1,6 @@
 ---
+// Traefik also shows this page on addresses no app serves (platform/cluster/traefik/helmchartconfig.yaml),
+// so the link is absolute.
 import Base from "../layouts/Base.astro";
 ---
 <Base title="No such station · lichnovsky.eu">
@@ -11,7 +13,7 @@ import Base from "../layouts/Base.astro";
     </svg>
     <h1>No such station.</h1>
     <p>The line doesn't run to this address.</p>
-    <a href="/">Back to the map</a>
+    <a href="https://lichnovsky.eu/">Back to the map</a>
   </main>
 </Base>
 

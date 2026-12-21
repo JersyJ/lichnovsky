@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Traefik shows this on the address of an app that is down (502-504), see
+     platform/cluster/traefik/helmchartconfig.yaml. Everything inline: /_astro/ there is the broken app. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta http-equiv="refresh" content="15">
+    <link rel="icon" href="data:,">
+    <title>Station closed · lichnovsky.eu</title>
+    <style>
+      :root { --ground: #fff; --ink: #0b1b4d; --soft: #3d4a73; --line: #9b0056; --down: #dc241f; }
+      @media (prefers-color-scheme: dark) {
+        :root { --ground: #0b1330; --ink: #eef1fa; --soft: #b7bfd9; --line: #d1377f; --down: #f0524d; }
+      }
+      body { display: grid; place-content: center; justify-items: start; gap: .5rem; min-height: 100svh;
+        box-sizing: border-box; margin: 0; padding: 1.5rem; background: var(--ground); color: var(--ink);
+        font: 1.125rem/1.5 "Overpass Variable", Overpass, ui-sans-serif, system-ui, sans-serif; }
+      svg { max-width: 100%; height: auto; margin-bottom: 1.25rem; }
+      h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+      p { margin: 0 0 .75rem; color: var(--soft); }
+      a { color: inherit; font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: .25em; }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="0 0 320 60" width="320" height="60" aria-hidden="true">
+      <path d="M0 30H320" stroke="var(--line)" stroke-width="12"/>
+      <circle cx="200" cy="30" r="20" fill="var(--ground)" stroke="var(--down)" stroke-width="6"/>
+      <path d="M191 21L209 39M209 21L191 39" stroke="var(--down)" stroke-width="6"/>
+    </svg>
+    <h1>Station closed.</h1>
+    <p>This service isn't answering right now. The page tries again every 15 seconds.</p>
+    <a href="https://status.lichnovsky.eu/status/home">Live status</a>
+  </body>
+</html>
