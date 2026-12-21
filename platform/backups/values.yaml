@@ -1,6 +1,11 @@
-# Single source of truth for backed-up namespaces: drives k8up Schedules and rest-server's
-# NetworkPolicy. Each entry gets a staggered nightly backup and weekly Sunday integrity check.
+# Single source of truth for backed-up namespaces: drives k8up Schedules, rest-server's
+# NetworkPolicy, and pre-backup SQLite VACUUM INTO snapshot CronJobs.
 # Times: SQLite snapshots 02:30-02:55, Immich pg_dump 03:00, restic 03:30-04:30, prune Sunday 06:30.
+sqliteSnapshot:
+  image:
+    repository: keinos/sqlite3
+    tag: "3.55.0"
+
 namespaces:
   - name: vaultwarden
     backup: "30 3 * * *"
@@ -8,12 +13,14 @@ namespaces:
   - name: papra
     backup: "40 3 * * *"
     check: "40 5 * * 0"
+    sqlite: { name: papra, schedule: "40 2 * * *", uid: 999, pvc: papra-data, db: db/db.sqlite }
   - name: photos
     backup: "50 3 * * *"
     check: "50 5 * * 0"
   - name: status
     backup: "5 4 * * *"
     check: "5 5 * * 0"
+    sqlite: { name: uptime-kuma, schedule: "55 2 * * *", uid: 1000, pvc: uptime-kuma-data, db: kuma.db }
   - name: dns
     backup: "10 4 * * *"
     check: "10 5 * * 0"
@@ -23,6 +30,8 @@ namespaces:
   - name: share
     backup: "25 4 * * *"
     check: "25 5 * * 0"
+    sqlite: { name: gokapi, schedule: "45 2 * * *", uid: 1000, pvc: gokapi-data, db: gokapi.sqlite }
   - name: steward
     backup: "30 4 * * *"
     check: "30 5 * * 0"
+    sqlite: { name: steward, schedule: "50 2 * * *", uid: 1000, pvc: steward-data, db: state.db }

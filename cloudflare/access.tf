@@ -6,31 +6,6 @@ resource "cloudflare_zero_trust_access_policy" "owner" {
   session_duration = "24h"
 }
 
-moved {
-  from = cloudflare_zero_trust_access_application.admin["Argo CD"]
-  to   = cloudflare_zero_trust_access_application.admin["argocd"]
-}
-
-moved {
-  from = cloudflare_zero_trust_access_application.admin["Grafana"]
-  to   = cloudflare_zero_trust_access_application.admin["grafana"]
-}
-
-moved {
-  from = cloudflare_zero_trust_access_application.admin["Papra"]
-  to   = cloudflare_zero_trust_access_application.admin["papra"]
-}
-
-moved {
-  from = cloudflare_zero_trust_access_application.admin["Uptime Kuma"]
-  to   = cloudflare_zero_trust_access_application.admin["status"]
-}
-
-moved {
-  from = cloudflare_zero_trust_access_application.admin["Vaultwarden admin"]
-  to   = cloudflare_zero_trust_access_application.admin["vault_admin"]
-}
-
 resource "cloudflare_zero_trust_access_application" "admin" {
   for_each = local.protected_apps
 
