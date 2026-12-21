@@ -1,0 +1,229 @@
+# Styled error pages instead of Traefik's plain text:
+#   404          an address no Ingress serves (lowest-priority catch-all route below)
+#   502/503/504  an app that is down or too slow (Middleware, on websecure and tunnel)
+# An app's own 404 and 500 pass through unchanged: APIs and mobile apps read those bodies.
+# Its own small nginx, not the web app, so the page also shows when web is down.
+# Every route uses the Middleware: if it is missing, Traefik drops all routes. Hence wave -1 (before
+# helmchartconfig.yaml). To remove it, first take it out of helmchartconfig.yaml, in its own commit.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: error-pages
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  errors:
+    status: ["502-504"]
+    query: /unavailable.html
+    service:
+      name: error-pages
+      port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: not-found
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  entryPoints: [web, websecure, tunnel]
+  routes:
+    - kind: Rule
+      match: PathPrefix(`/`)
+      priority: 1                    # every Ingress wins over this
+      services:
+        - name: error-pages
+          port: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: error-pages
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  # Read at start only: after a change, `kubectl -n kube-system rollout restart deploy/error-pages`.
+  nginx.conf: |
+    server {
+        listen 8080;
+        root /srv/pages;
+        server_tokens off;
+        access_log off;            # Traefik already logs every request
+        error_page 404 /404.html;
+
+        # no-store: a browser or Cloudflare must never keep an error page.
+        add_header Cache-Control no-store always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:" always;
+
+        location / { return 404; }
+        location = /404.html { internal; }
+        location = /unavailable.html {}      # Traefik keeps the original 502/503/504
+    }
+  # Same look as web/src/pages/404.astro. Everything inline: a /style.css would go to the broken app.
+  404.html: |
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="light dark">
+        <link rel="icon" href="data:,">
+        <title>No such station · lichnovsky.eu</title>
+        <style>
+          :root { --ground: #fff; --ink: #0b1b4d; --soft: #3d4a73; --faint: #69739a; --line: #9b0056; }
+          @media (prefers-color-scheme: dark) {
+            :root { --ground: #0b1330; --ink: #eef1fa; --soft: #b7bfd9; --faint: #8891b3; --line: #d1377f; }
+          }
+          body { display: grid; place-content: center; justify-items: start; gap: .5rem; min-height: 100svh;
+            box-sizing: border-box; margin: 0; padding: 1.5rem; background: var(--ground); color: var(--ink);
+            font: 1.125rem/1.5 "Overpass Variable", Overpass, ui-sans-serif, system-ui, sans-serif; }
+          svg { max-width: 100%; height: auto; margin-bottom: 1.25rem; }
+          h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+          p { margin: 0 0 .75rem; color: var(--soft); }
+          a { color: inherit; font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: .25em; }
+        </style>
+      </head>
+      <body>
+        <svg viewBox="0 0 320 60" width="320" height="60" aria-hidden="true">
+          <path d="M0 30H200" stroke="var(--line)" stroke-width="12"/>
+          <path d="M200 30H300" stroke="var(--line)" stroke-width="12" stroke-dasharray="10 8" opacity=".4"/>
+          <path d="M200 12V48" stroke="var(--line)" stroke-width="8"/>
+          <circle cx="300" cy="30" r="11" fill="var(--ground)" stroke="var(--faint)" stroke-width="4" stroke-dasharray="4 3.5"/>
+        </svg>
+        <h1>No such station.</h1>
+        <p>The line doesn't run to this address.</p>
+        <a href="https://lichnovsky.eu/">Back to the map</a>
+      </body>
+    </html>
+  unavailable.html: |
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="light dark">
+        <meta http-equiv="refresh" content="15">
+        <link rel="icon" href="data:,">
+        <title>Station closed · lichnovsky.eu</title>
+        <style>
+          :root { --ground: #fff; --ink: #0b1b4d; --soft: #3d4a73; --line: #9b0056; --down: #dc241f; }
+          @media (prefers-color-scheme: dark) {
+            :root { --ground: #0b1330; --ink: #eef1fa; --soft: #b7bfd9; --line: #d1377f; --down: #f0524d; }
+          }
+          body { display: grid; place-content: center; justify-items: start; gap: .5rem; min-height: 100svh;
+            box-sizing: border-box; margin: 0; padding: 1.5rem; background: var(--ground); color: var(--ink);
+            font: 1.125rem/1.5 "Overpass Variable", Overpass, ui-sans-serif, system-ui, sans-serif; }
+          svg { max-width: 100%; height: auto; margin-bottom: 1.25rem; }
+          h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+          p { margin: 0 0 .75rem; color: var(--soft); }
+          a { color: inherit; font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: .25em; }
+        </style>
+      </head>
+      <body>
+        <svg viewBox="0 0 320 60" width="320" height="60" aria-hidden="true">
+          <path d="M0 30H320" stroke="var(--line)" stroke-width="12"/>
+          <circle cx="200" cy="30" r="20" fill="var(--ground)" stroke="var(--down)" stroke-width="6"/>
+          <path d="M191 21L209 39M209 21L191 39" stroke="var(--down)" stroke-width="6"/>
+        </svg>
+        <h1>Station closed.</h1>
+        <p>This service isn't answering right now. The page tries again every 15 seconds.</p>
+        <a href="https://status.lichnovsky.eu/status/home">Live status</a>
+      </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: error-pages
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  labels:
+    app: error-pages
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: error-pages
+  template:
+    metadata:
+      labels:
+        app: error-pages
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101               # nginx user in nginx-unprivileged
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.31.7-alpine-slim
+          command: ["nginx", "-g", "daemon off;"]   # skip the entrypoint: it writes to /etc
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d/default.conf, subPath: nginx.conf, readOnly: true }
+            - { name: config, mountPath: /srv/pages/404.html, subPath: 404.html, readOnly: true }
+            - { name: config, mountPath: /srv/pages/unavailable.html, subPath: unavailable.html, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            httpGet: { path: /unavailable.html, port: http }
+          livenessProbe:
+            httpGet: { path: /unavailable.html, port: http }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { memory: 32Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: config
+          configMap:
+            name: error-pages
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: error-pages
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app: error-pages
+  ports:
+    - port: 80
+      targetPort: http
+---
+# Incoming: only Traefik. Outgoing: nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: error-pages
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  podSelector:
+    matchLabels:
+      app: error-pages
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
