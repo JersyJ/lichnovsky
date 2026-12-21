@@ -19,7 +19,7 @@ seal() {
   # Into a variable first: a failing kubeseal must not truncate an existing file.
   sealed=$({
     printf 'apiVersion: v1\nkind: Secret\n'
-    [[ -z ${secret_type:-} ]] || printf 'type: %s\n' "$secret_type"
+    [[ -z ${secret_type:-} ]] || printf 'type: %s\n' "${secret_type:-}"
     printf 'metadata:\n  name: %s\n  namespace: %s\ndata:\n' "$name" "$ns"
     for kv in "$@"; do
       printf '  %s: %s\n' "${kv%%=*}" "$(printf %s "${kv#*=}" | openssl base64 -A)"
@@ -60,7 +60,7 @@ case ${1:-} in
     id=$(ask 'Tailscale OAuth client ID'); secret=$(ask 'Tailscale OAuth client secret')
     seal platform/cluster/secrets/sealed-tailscale-operator-oauth.yaml tailscale operator-oauth "client_id=$id" "client_secret=$secret" ;;
 
-  vaultwarden)           # argon2 hash: kubectl run vw-hash --rm -it --restart=Never --image=vaultwarden/server:1.37.3 -- /vaultwarden hash
+  vaultwarden)           # argon2 hash: kubectl run vw-hash --rm -it --restart=Never --image=vaultwarden/server:1.37.5 -- /vaultwarden hash
     token=$(ask 'Vaultwarden ADMIN_TOKEN (argon2 hash)')
     seal apps/vaultwarden/sealed-vaultwarden.yaml vaultwarden vaultwarden "ADMIN_TOKEN=$token" ;;
 
@@ -108,7 +108,7 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     [[ -e platform/backups/secrets/sealed-rest-server-htpasswd.yaml ]] &&
       { echo "backup secrets exist; re-generating would lock you out of existing backups" >&2; exit 1; }
     restic=$(rand); htpasswd=""
-    for ns in vaultwarden papra photos monitoring dns tv; do
+    for ns in vaultwarden papra photos monitoring dns tv share steward; do
       pw=$(rand)
       seal "platform/backups/secrets/sealed-k8up-repo-$ns.yaml" "$ns" k8up-repo \
         "RESTIC_PASSWORD=$restic" "REST_USER=$ns" "REST_PASSWORD=$pw"

@@ -100,6 +100,9 @@ spec:
             - { name: config, mountPath: /config }
             - { name: media, mountPath: /media }
             - { name: seed, mountPath: /seed }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

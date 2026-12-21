@@ -3,13 +3,17 @@
   "extends": [
     "config:recommended",
     ":dependencyDashboard",
-    ":semanticCommits"
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Prague",
   "schedule": [
     "* 6-22 * * 6"
   ],
   "prConcurrentLimit": 5,
+  "pre-commit": {
+    "enabled": true
+  },
   "argocd": {
     "managerFilePatterns": [
       "/^argocd/.+\\.yaml$/",
@@ -18,7 +22,8 @@
   },
   "kubernetes": {
     "managerFilePatterns": [
-      "/^apps/.+\\.yaml$/"
+      "/^apps/.+\\.yaml$/",
+      "/^platform/.+\\.yaml$/"
     ]
   },
   "packageRules": [
@@ -83,6 +88,17 @@
         "ghcr.io/jersyj/steward"
       ],
       "enabled": false
+    },
+    {
+      "description": "Keep k8up chart and prune job image on matching restic versions",
+      "matchPackageNames": [
+        "k8up",
+        "ghcr.io/k8up-io/k8up"
+      ],
+      "groupName": "k8up",
+      "prBodyNotes": [
+        "Confirm `ghcr.io/k8up-io/k8up` in `platform/backups/prune.yaml` matches the chart's bundled k8up/restic version."
+      ]
     }
   ],
   "customManagers": [

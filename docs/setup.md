@@ -202,10 +202,11 @@ step 6, because
 
 ### Install Argo CD
 
-Install Argo CD with the same values that it uses later to manage itself:
+Install Argo CD with the same chart version (`argocd/00-argocd.yaml`) and values that it uses later
+to manage itself:
 
 ```bash
-helm install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.9.2 \
+helm install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.4 \
   -n argocd --create-namespace -f bootstrap/argocd-values.yaml
 ```
 
@@ -265,7 +266,7 @@ Then run `scripts/seal.sh <name>` for each secret:
 | `alertmanager-notify` | The Discord webhook URL | The script refuses a URL that is not a Discord webhook. |
 | `argocd-notifications` | The same Discord webhook URL | |
 | `tailscale-operator-oauth` | The OAuth client ID and secret from step 1 | |
-| `vaultwarden` | An argon2 hash of the admin page password | Make the hash with `kubectl run vw-hash --rm -it --restart=Never --image=vaultwarden/server:1.37.3 -- /vaultwarden hash` |
+| `vaultwarden` | An argon2 hash of the admin page password | Make the hash with `kubectl run vw-hash --rm -it --restart=Never --image=vaultwarden/server:1.37.5 -- /vaultwarden hash` (use the image version from `apps/vaultwarden/vaultwarden.yaml`). |
 | `papra` | None | |
 | `media` | None | API keys for Sonarr, Radarr and Prowlarr, and the qBittorrent password. Shows the qBittorrent login one time. Keep it. |
 | `media-notify` | The same Discord webhook URL | Configarr puts it into the Discord connection of Sonarr, Radarr and Prowlarr. |

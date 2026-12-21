@@ -11,8 +11,8 @@ configs:
     exec.enabled: false
     statusbadge.enabled: false
     timeout.reconciliation: 180s
-    # This REPLACES the chart's default list, so the defaults (chart 10.9.2) are copied first.
-    # Re-check them on a chart major upgrade.
+    # This REPLACES the chart's default list, so the relevant defaults (chart 10.20.4) are kept here
+    # (unused Cilium and Kyverno entries dropped). Re-check on a chart major upgrade.
     resource.exclusions: |
       ### Network resources created by the control plane (excluded: fewer watched events, less UI clutter)
       - apiGroups:
@@ -46,28 +46,6 @@ configs:
         - cert-manager.io
         kinds:
         - CertificateRequest
-      ### Cilium internal resources excluded reduce the number of watched events and UI Clutter
-      - apiGroups:
-        - cilium.io
-        kinds:
-        - CiliumIdentity
-        - CiliumEndpoint
-        - CiliumEndpointSlice
-      ### Kyverno intermediate and reporting resources excluded reduce the number of watched events and improve performance
-      - apiGroups:
-        - kyverno.io
-        - reports.kyverno.io
-        - wgpolicyk8s.io
-        kinds:
-        - PolicyReport
-        - ClusterPolicyReport
-        - EphemeralReport
-        - ClusterEphemeralReport
-        - AdmissionReport
-        - ClusterAdmissionReport
-        - BackgroundScanReport
-        - ClusterBackgroundScanReport
-        - UpdateRequest
       ### additions: high-churn resources Argo CD never manages here
       - apiGroups:
         - ''

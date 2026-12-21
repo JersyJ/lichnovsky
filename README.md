@@ -51,7 +51,7 @@ web/          source of the website (Astro). CI builds the image that apps/web d
 cloudflare/   OpenTofu for the Cloudflare infrastructure
 host/         files for the Pi, numbered in run sequence
 scripts/      seal.sh (make secrets), validate.py (checks before a push)
-.github/      Renovate, gitleaks, the CI workflow of the website
+.github/      Renovate, gitleaks, CI workflows (validate and web)
 ```
 
 ## Rules

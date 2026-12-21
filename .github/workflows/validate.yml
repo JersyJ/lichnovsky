@@ -1,0 +1,72 @@
+# Validates YAML, secrets, shell scripts, OpenTofu config, and Kubernetes manifests on PRs and main.
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version_file: .opentofu-version
+          tofu_wrapper: false
+
+      - name: Install gitleaks and kubeconform
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          KUBECONFORM_VERSION: "0.8.0"
+        run: |
+          set -euo pipefail
+          gl="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sfL "${gl}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          kc="https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}"
+          curl -sfL "${kc}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+
+      - name: Lint YAML
+        run: uvx --from yamllint==1.38.0 yamllint .
+
+      - name: Scan for leaked secrets
+        run: gitleaks detect --config .github/gitleaks.toml --no-git --source .
+
+      - name: Check for plaintext Kubernetes Secrets
+        run: |
+          if grep -rnE '^kind:\s*Secret\s*$' apps platform argocd bootstrap; then
+            echo "ERROR: plaintext Kubernetes Secret found; seal it with scripts/seal.sh"
+            exit 1
+          fi
+
+      - name: Lint shell scripts
+        run: shellcheck host/*.sh scripts/*.sh
+
+      - name: Validate OpenTofu
+        run: |
+          tofu fmt -check -recursive cloudflare
+          tofu -chdir=cloudflare init -backend=false -input=false
+          tofu -chdir=cloudflare validate
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/lichnovsky
+          key: validate-${{ hashFiles('argocd/**/*.yaml', 'host/03-install-k3s.sh', 'scripts/validate.py') }}
+          restore-keys: |
+            validate-
+
+      - name: Validate Kubernetes manifests
+        run: uv run --script scripts/validate.py

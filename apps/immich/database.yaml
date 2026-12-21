@@ -59,6 +59,7 @@ spec:
       backoffLimit: 2
       template:
         spec:
+          automountServiceAccountToken: false   # the job never calls the Kubernetes API
           restartPolicy: OnFailure
           securityContext:
             runAsNonRoot: true
