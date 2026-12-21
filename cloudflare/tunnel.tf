@@ -10,18 +10,82 @@ data "cloudflare_zero_trust_tunnel_cloudflared_token" "pi" {
 }
 
 locals {
-  # Public hostnames. Deliberately NOT a wildcard: tv. (Jellyfin) and dns. (AdGuard) stay private.
+  # Single source of truth for public hostnames (tunnel ingress, DNS CNAMEs) and Cloudflare Access.
+  # Deliberately NOT a wildcard: private apps (tv., dns., steward., *arr.) stay LAN/Tailscale-only.
+  public_services = {
+    apex = {
+      host    = var.domain # website
+      enabled = true
+    }
+    www = {
+      host    = "www.${var.domain}"
+      enabled = true
+    }
+    vault = {
+      host    = "vault.${var.domain}"
+      enabled = true
+      # Only the admin page: protecting all of vault. would break the Bitwarden apps.
+      access = {
+        key  = "vault_admin"
+        name = "Vaultwarden admin"
+        path = "/admin"
+      }
+    }
+    photos = {
+      host    = "photos.${var.domain}"
+      enabled = false # Immich (not deployed; set true when enabling argocd/later/immich)
+    }
+    papra = {
+      host    = "papra.${var.domain}"
+      enabled = true
+      access = {
+        key  = "papra"
+        name = "Papra"
+      }
+    }
+    status = {
+      host    = "status.${var.domain}"
+      enabled = true
+      access = {
+        key  = "status"
+        name = "Uptime Kuma"
+      }
+    }
+    argocd = {
+      host    = "argocd.${var.domain}"
+      enabled = true
+      access = {
+        key  = "argocd"
+        name = "Argo CD"
+      }
+    }
+    grafana = {
+      host    = "grafana.${var.domain}"
+      enabled = true
+      access = {
+        key  = "grafana"
+        name = "Grafana"
+      }
+    }
+    share = {
+      host    = "share.${var.domain}" # Gokapi: pages and uploads only; videos come from R2 directly
+      enabled = true
+    }
+  }
+
   public_hosts = [
-    var.domain, # website
-    "www.${var.domain}",
-    "vault.${var.domain}",
-    "photos.${var.domain}",
-    "papra.${var.domain}",
-    "status.${var.domain}",
-    "argocd.${var.domain}",
-    "grafana.${var.domain}",
-    "share.${var.domain}", # Gokapi: pages and uploads only; videos come from R2 directly
+    for svc in values(local.public_services) : svc.host
+    if svc.enabled
   ]
+
+  protected_apps = {
+    for slug, svc in local.public_services :
+    try(svc.access.key, slug) => {
+      name   = svc.access.name
+      domain = "${svc.host}${try(svc.access.path, "")}"
+    }
+    if svc.enabled && try(svc.access, null) != null
+  }
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "pi" {

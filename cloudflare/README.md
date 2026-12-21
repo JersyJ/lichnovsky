@@ -12,6 +12,13 @@ OpenTofu controls all of the Cloudflare configuration:
 
 The OpenTofu state is in the Cloudflare R2 bucket `lichnovsky-tofu-state`. OpenTofu encrypts the
 state (AES-GCM, with a key from your passphrase), because the state contains the tunnel secret.
+Cloudflare R2 does not support S3 object versioning, so take a protected local snapshot outside the
+repository before major provider upgrades or structural refactors:
+
+```bash
+source ~/.config/lichnovsky/cloudflare.env
+(umask 077; tofu -chdir=cloudflare state pull > /tmp/cf-state-backup.json)
+```
 
 ## Secrets
 

@@ -42,9 +42,12 @@ async function probe(url) {
 }
 
 async function notify(env, content) {
-  await fetch(env.DISCORD_WEBHOOK_URL, {
+  const res = await fetch(env.DISCORD_WEBHOOK_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ content }),
   });
+  if (!res.ok) {
+    throw new Error(`Discord webhook failed: HTTP ${res.status}`);
+  }
 }
