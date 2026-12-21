@@ -5,6 +5,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: adguard-conf
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     k8up.io/backup: "true"
   namespace: dns
 spec:
@@ -19,6 +20,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: adguard-work
   namespace: dns
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-path

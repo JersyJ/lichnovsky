@@ -6,6 +6,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: media-library
   namespace: tv
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-media
@@ -19,6 +21,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: jellyfin-config
   namespace: tv
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    k8up.io/backup: "true"
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-path

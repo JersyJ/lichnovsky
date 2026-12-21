@@ -10,6 +10,7 @@ metadata:
   name: gokapi-config
   namespace: share
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     k8up.io/backup: "true"
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -24,6 +25,7 @@ metadata:
   name: gokapi-data
   namespace: share
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     k8up.io/backup: "true"
 spec:
   accessModes: ["ReadWriteOnce"]

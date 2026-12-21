@@ -3,6 +3,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: vaultwarden-data
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     k8up.io/backup: "true"
   namespace: vaultwarden
 spec:

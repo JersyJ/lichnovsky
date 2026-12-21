@@ -1,6 +1,6 @@
 # Single ApplicationSet for all wave-0 Git-path applications.
-# preserveResourcesOnDeletion keeps generated Applications (and their PVCs) intact if an element is
-# ever removed accidentally.
+# preserveResourcesOnDeletion: true omits resources-finalizer from generated Applications so
+# removing an element deletes only the Application object and preserves deployed workloads and PVCs.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -13,6 +13,9 @@ spec:
   goTemplateOptions: ["missingkey=error"]
   syncPolicy:
     preserveResourcesOnDeletion: true
+  ignoreApplicationDifferences:
+    - jsonPointers:
+        - /spec/syncPolicy
   generators:
     - list:
         elements:
@@ -35,8 +38,6 @@ spec:
       namespace: argocd
       annotations:
         argocd.argoproj.io/sync-wave: "0"
-      finalizers:
-        - resources-finalizer.argocd.argoproj.io
     spec:
       project: "{{ .project }}"
       source:

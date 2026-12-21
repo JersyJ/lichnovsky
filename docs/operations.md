@@ -134,9 +134,9 @@ k3s etcd snapshots (each 12 h) ────────────────�
 | Manifests, configuration, sealed secrets | GitHub | Each push |
 | Private key of Sealed Secrets | Password manager and offline | Once after installation (automatic 30-day rotation is disabled; back up again only after intentional manual rotation) |
 | restic password, Grafana password, k3s token | Password manager | When you make them |
-| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database, Steward inbox state | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
+| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Jellyfin, Lingarr, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database, Steward inbox state | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
 | etcd (cluster state) | SD card | Each 12 hours. Keep 10. |
-| **No backup:** Prometheus and Loki data, Jellyfin configuration and media (also the downloads), Immich photo library, the files that Gokapi shares (they are in R2 and expire) | – | You can make them again, or they are too large for the card |
+| **No backup:** Prometheus and Loki data, Jellyfin media library (and downloads), Immich photo library, the files that Gokapi shares (they are in R2 and expire) | – | You can make them again, or they are too large for the card |
 
 **If you lose the restic password, you cannot read the backups.**
 
