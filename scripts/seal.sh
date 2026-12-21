@@ -105,38 +105,38 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     echo "Bearer token written to ~/.config/steward/work.token (0600)" ;;
 
   backups)               # one restic password + a rest-server login per namespace, generated together
-    [[ -e platform/backups/secrets/sealed-rest-server-htpasswd.yaml ]] &&
+    [[ -e platform/backups/templates/secrets/sealed-rest-server-htpasswd.yaml ]] &&
       { echo "backup secrets exist; re-generating would lock you out of existing backups" >&2; exit 1; }
     restic=$(rand); htpasswd=""
     for ns in vaultwarden papra photos status dns tv share steward; do
       pw=$(rand)
-      seal "platform/backups/secrets/sealed-k8up-repo-$ns.yaml" "$ns" k8up-repo \
+      seal "platform/backups/templates/secrets/sealed-k8up-repo-$ns.yaml" "$ns" k8up-repo \
         "RESTIC_PASSWORD=$restic" "REST_USER=$ns" "REST_PASSWORD=$pw"
       htpasswd+="$ns:{SHA}$(printf %s "$pw" | openssl dgst -sha1 -binary | openssl base64)"$'\n'
     done
-    seal platform/backups/secrets/sealed-rest-server-htpasswd.yaml backups rest-server-htpasswd "htpasswd=$htpasswd"
-    seal platform/backups/secrets/sealed-restic-prune.yaml backups restic-prune "RESTIC_PASSWORD=$restic"
+    seal platform/backups/templates/secrets/sealed-rest-server-htpasswd.yaml backups rest-server-htpasswd "htpasswd=$htpasswd"
+    seal platform/backups/templates/secrets/sealed-restic-prune.yaml backups restic-prune "RESTIC_PASSWORD=$restic"
     echo "RESTIC PASSWORD: $restic   (save it in your password manager AND offline)" ;;
 
-  backup-prune)          # the restic password for the weekly prune job (platform/backups/prune.yaml), read from the cluster
+  backup-prune)          # the restic password for the weekly prune job (platform/backups/templates/prune.yaml), read from the cluster
     restic=$(kubectl -n vaultwarden get secret k8up-repo -o jsonpath='{.data.RESTIC_PASSWORD}' | openssl base64 -d -A)
     [[ -n $restic ]] || { echo "couldn't read the restic password from the cluster" >&2; exit 1; }
-    seal platform/backups/secrets/sealed-restic-prune.yaml backups restic-prune "RESTIC_PASSWORD=$restic" ;;
+    seal platform/backups/templates/secrets/sealed-restic-prune.yaml backups restic-prune "RESTIC_PASSWORD=$restic" ;;
 
   backup-namespace)      # give one more namespace a backup login, keeping the existing ones
     ns=${2:?usage: $0 backup-namespace <namespace>}
-    [[ -e platform/backups/secrets/sealed-k8up-repo-$ns.yaml ]] &&
+    [[ -e platform/backups/templates/secrets/sealed-k8up-repo-$ns.yaml ]] &&
       { echo "$ns already has backup credentials" >&2; exit 1; }
     # Same restic password as every other namespace, and the current logins, read from the cluster.
     restic=$(kubectl -n vaultwarden get secret k8up-repo -o jsonpath='{.data.RESTIC_PASSWORD}' | openssl base64 -d -A)
     htpasswd=$(kubectl -n backups get secret rest-server-htpasswd -o jsonpath='{.data.htpasswd}' | openssl base64 -d -A)
     [[ -n $restic && -n $htpasswd ]] || { echo "couldn't read the backup secrets from the cluster" >&2; exit 1; }
     pw=$(rand)
-    seal "platform/backups/secrets/sealed-k8up-repo-$ns.yaml" "$ns" k8up-repo \
+    seal "platform/backups/templates/secrets/sealed-k8up-repo-$ns.yaml" "$ns" k8up-repo \
       "RESTIC_PASSWORD=$restic" "REST_USER=$ns" "REST_PASSWORD=$pw"
     htpasswd+=$'\n'"$ns:{SHA}$(printf %s "$pw" | openssl dgst -sha1 -binary | openssl base64)"$'\n'
-    seal platform/backups/secrets/sealed-rest-server-htpasswd.yaml backups rest-server-htpasswd "htpasswd=$htpasswd"
-    echo "now add a Schedule for $ns (platform/backups/schedules.yaml) and allow it in rest-server's NetworkPolicy" ;;
+    seal platform/backups/templates/secrets/sealed-rest-server-htpasswd.yaml backups rest-server-htpasswd "htpasswd=$htpasswd"
+    echo "now add $ns to platform/backups/values.yaml" ;;
 
   *) echo "usage: $0 {cloudflare-api-token|cloudflared-token|grafana-admin|alertmanager-notify|argocd-notifications|tailscale-operator-oauth|vaultwarden|papra|media|media-notify|lingarr|share|steward|backups|backup-prune|backup-namespace <ns>}" >&2
      exit 1 ;;

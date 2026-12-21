@@ -207,7 +207,7 @@ to manage itself:
 
 ```bash
 helm install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.4 \
-  -n argocd --create-namespace -f bootstrap/argocd-values.yaml
+  -n argocd --create-namespace -f platform/values/argocd.yaml
 ```
 
 ### Repository access

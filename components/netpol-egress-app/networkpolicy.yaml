@@ -1,0 +1,37 @@
+# Standard outgoing policy for backed-up apps: pods may talk to their own namespace, kube-dns,
+# the restic rest-server, the Kubernetes API on the Pi (for k8up backup pods), and the public
+# internet — never to pods in other namespaces or to the home LAN/Tailscale ranges.
+# 192.168.50.244 is the Pi (node-ip in host/k3s-config.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: backups }
+          podSelector:
+            matchLabels: { app: rest-server }
+      ports:
+        - port: 8000
+    - to:
+        - ipBlock: { cidr: 192.168.50.244/32 }
+      ports:
+        - port: 6443
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

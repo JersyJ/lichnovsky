@@ -1,0 +1,17 @@
+crds:
+  enabled: true
+  keep: true
+resources:
+  requests: { cpu: 10m, memory: 48Mi }
+  limits: { memory: 160Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { memory: 64Mi }
+cainjector:
+  resources:
+    requests: { cpu: 10m, memory: 48Mi }
+    limits: { memory: 160Mi }
+# Resolve through public DNS so the DNS-01 self-check isn't fooled by AdGuard rewrites.
+dns01RecursiveNameservers: "1.1.1.1:53,9.9.9.9:53"
+dns01RecursiveNameserversOnly: true

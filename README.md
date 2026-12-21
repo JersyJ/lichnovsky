@@ -43,10 +43,11 @@ All apps are also available at home and through Tailscale. For the details, refe
 ## Layout
 
 ```
-bootstrap/    apply one time by hand: the Argo CD values and the root app
-argocd/       one Application for each component. Argo CD deploys each file here (later/ = not yet)
-platform/     platform layer: namespaces, Traefik, TLS, tunnel, monitoring, backups
-apps/         application layer
+bootstrap/    apply one time by hand: the root app
+argocd/       Argo CD Applications (later/ = not yet enabled)
+components/   reusable Kustomize Components (shared NetworkPolicies)
+platform/     platform layer: Helm values/, cluster/, cloudflared/, tailscale/, monitoring/, backups/ Helm chart
+apps/         application layer (standardized Kustomize folders)
 web/          source of the website (Astro). CI builds the image that apps/web deploys
 cloudflare/   OpenTofu for the Cloudflare infrastructure
 host/         files for the Pi, numbered in run sequence

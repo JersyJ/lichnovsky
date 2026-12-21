@@ -97,7 +97,7 @@
       ],
       "groupName": "k8up",
       "prBodyNotes": [
-        "Confirm `ghcr.io/k8up-io/k8up` in `platform/backups/prune.yaml` matches the chart's bundled k8up/restic version."
+        "Confirm `ghcr.io/k8up-io/k8up` in `platform/backups/templates/prune.yaml` matches the chart's bundled k8up/restic version."
       ]
     }
   ],

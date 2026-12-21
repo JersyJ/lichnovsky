@@ -80,7 +80,7 @@ kubectl -n tailscale exec $TS -c tailscale -- tailscale status         # direct 
   ```
 - **Argo CD → Discord** (same channel). Argo CD sends ❌ with its error when a sync fails. It sends
   ✅ when an app is healthy with a new revision (chart version or commit). The configuration is
-  under `notifications` in `bootstrap/argocd-values.yaml`.
+  under `notifications` in `platform/values/argocd.yaml`.
 - **Sonarr, Radarr, Prowlarr → Discord** (same channel). Sonarr and Radarr report imports,
   upgrades, health errors and downloads that need a manual import. Prowlarr reports health errors.
   Each hour, Configarr sets the connections from `notifications` in `apps/media/configarr.yaml`.
@@ -118,7 +118,7 @@ on the SD card. Each namespace has its own repository and login, and can get onl
 repository (`--private-repos`). The rest-server is append-only (`--append-only`): a login can add
 snapshots, but it cannot delete or change them. Thus, a stolen backup login cannot remove the
 history. Because of this, k8up cannot prune. The CronJob `restic-prune`
-(`platform/backups/prune.yaml`) removes old snapshots each Sunday at 06:30, directly on the disk.
+(`platform/backups/templates/prune.yaml`) removes old snapshots each Sunday at 06:30, directly on the disk.
 To run it immediately: `kubectl -n backups create job --from=cronjob/restic-prune restic-prune-now`.
 
 ```
@@ -143,10 +143,10 @@ k3s etcd snapshots (each 12 h) ────────────────�
 
 1. Run `scripts/seal.sh backup-namespace <ns>`. This adds a login for the namespace and keeps the
    other logins.
-2. Add a Schedule in `platform/backups/schedules.yaml`.
-3. Add the namespace to the NetworkPolicy in `platform/backups/rest-server.yaml`.
-4. Add the annotation `k8up.io/backup: "true"` to each PVC that you want in the backup.
-5. After the next backup, make sure that a new snapshot exists.
+2. Add the namespace with its backup and check schedules to `platform/backups/values.yaml` (which
+   generates both the k8up `Schedule` and the `rest-server` `NetworkPolicy` entry).
+3. Add the annotation `k8up.io/backup: "true"` to each PVC that you want in the backup.
+4. After the next backup, make sure that a new snapshot exists.
 
 k8up backs up only PVCs with this annotation. If a schedule finds no PVC, it still shows
 *Succeeded* ("nothing to backup").
@@ -499,7 +499,7 @@ Viewer ─── link ─────────┘  the video comes directly f
   [cloudflare/README.md](../cloudflare/README.md)). Neither R2 nor Gokapi can set a hard storage
   limit.
 - **Backup:** Gokapi's configuration and SQLite database (`gokapi-config` and `gokapi-data`) are
-  backed up nightly by k8up (`platform/backups/schedules.yaml`). The shared files live in R2 and
+  backed up nightly by k8up (`platform/backups/values.yaml`). The shared files live in R2 and
   expire anyway, so they are not backed up.
 - **Run the setup wizard again:** Add `args: ["--reconfigure"]` to the container in
   `apps/share/share.yaml`, push, and open `/setup/` at home. Then remove the line and push.
@@ -538,7 +538,7 @@ availability.
 | Pods are OOM-killed, but the limits are correct | The memory cgroup is not enabled. Run `grep memory /sys/fs/cgroup/cgroup.controllers`. |
 | AdGuard CrashLoop: `bind: address already in use` | A process on the host uses port 53 (`ss -lunp`), or the web UI uses port 80, which belongs to Traefik. |
 | Vaultwarden: "not a secure context … Subtle Crypto API" | You opened it with `http://`. Use `https://`. |
-| Grafana restarts, and the kernel log shows `gpx_grafana-*` killed | Its plugin processes used more memory than the limit. Increase the limit in `argocd/10-kube-prometheus-stack.yaml`. |
+| Grafana restarts, and the kernel log shows `gpx_grafana-*` killed | Its plugin processes used more memory than the limit. Increase the limit in `platform/values/kube-prometheus-stack.yaml`. |
 | Discord alerts fail: `unsupported protocol scheme` | The pasted webhook URL has an unwanted character. Run `scripts/seal.sh alertmanager-notify` again. |
 | Changes do not show on `lichnovsky.eu` | The edge cache of Cloudflare. Send `Cache-Control`, or purge the cache in the dashboard. |
 | A certificate stays at `Issuing` | The cert-manager token needs *Zone:DNS:Edit* on `lichnovsky.eu`. |

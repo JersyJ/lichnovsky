@@ -1,0 +1,41 @@
+# Cluster-scoped local PersistentVolumes on rpi-01 (managed in wave -8 by platform so app projects
+# remain strictly namespace-scoped).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: media-library
+spec:
+  capacity:
+    storage: 1Ti
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-media
+  local:
+    path: /srv/media            # created by host/02-setup-pi.sh
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [rpi-01]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: backup-restic
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-backup
+  local:
+    path: /srv/backup/restic    # owned by 1000:1000 (host/02-setup-pi.sh)
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [rpi-01]

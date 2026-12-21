@@ -1,0 +1,7 @@
+k8up:
+  timezone: Europe/Prague
+  # Opt-in: only PVCs annotated k8up.io/backup: "true".
+  skipWithoutAnnotation: true
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 256Mi }

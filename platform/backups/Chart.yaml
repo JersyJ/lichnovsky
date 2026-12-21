@@ -1,0 +1,5 @@
+apiVersion: v2
+name: backups
+description: Nightly k8up backup schedules, restic rest-server, and weekly prune job
+type: application
+version: 0.1.0

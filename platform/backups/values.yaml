@@ -1,0 +1,28 @@
+# Single source of truth for backed-up namespaces: drives k8up Schedules and rest-server's
+# NetworkPolicy. Each entry gets a staggered nightly backup and weekly Sunday integrity check.
+# Times: SQLite snapshots 02:30-02:55, Immich pg_dump 03:00, restic 03:30-04:30, prune Sunday 06:30.
+namespaces:
+  - name: vaultwarden
+    backup: "30 3 * * *"
+    check: "30 5 * * 0"
+  - name: papra
+    backup: "40 3 * * *"
+    check: "40 5 * * 0"
+  - name: photos
+    backup: "50 3 * * *"
+    check: "50 5 * * 0"
+  - name: status
+    backup: "5 4 * * *"
+    check: "5 5 * * 0"
+  - name: dns
+    backup: "10 4 * * *"
+    check: "10 5 * * 0"
+  - name: tv
+    backup: "20 4 * * *"
+    check: "20 5 * * 0"
+  - name: share
+    backup: "25 4 * * *"
+    check: "25 5 * * 0"
+  - name: steward
+    backup: "30 4 * * *"
+    check: "30 5 * * 0"
