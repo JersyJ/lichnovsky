@@ -28,6 +28,7 @@ spec:
       labels:
         app: immich-valkey
     spec:
+      automountServiceAccountToken: false   # the app never calls the Kubernetes API
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
@@ -92,6 +93,7 @@ spec:
       labels:
         app: immich-server
     spec:
+      automountServiceAccountToken: false   # the app never calls the Kubernetes API
       containers:
         - name: immich-server
           image: ghcr.io/immich-app/immich-server:v3.3.6

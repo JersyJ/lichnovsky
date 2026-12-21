@@ -9,8 +9,10 @@ restores, and solutions for known problems.
 2. Commit and push.
 
 Argo CD applies the change in approximately 3 minutes. If you change a resource with
-`kubectl edit`, self-heal reverts the change. The pre-push hook runs `scripts/validate.py`. The
-script renders all charts, validates all manifests and checks the sync order.
+`kubectl edit`, self-heal reverts the change. GitHub Actions (`.github/workflows/validate.yml`) and
+the pre-push hook run `scripts/validate.py`, which renders all charts, validates all manifests
+against chart CRD schemas, and checks sync order, backup wiring, resources, hardening, and pinned
+images.
 
 - **New secret:** Add a case in `scripts/seal.sh`. Start the file name with `sealed-`, because
   gitleaks ignores only these files.
@@ -483,8 +485,9 @@ Viewer ─── link ─────────┘  the video comes directly f
   Cloudflare budget alert of $0.01 sends an e-mail at the first cost (refer to
   [cloudflare/README.md](../cloudflare/README.md)). Neither R2 nor Gokapi can set a hard storage
   limit.
-- **No backup:** The shares expire anyway. If the volume is lost, do the setup wizard again and
-  make the accounts again.
+- **Backup:** Gokapi's configuration and SQLite database (`gokapi-config` and `gokapi-data`) are
+  backed up nightly by k8up (`platform/backups/schedules.yaml`). The shared files live in R2 and
+  expire anyway, so they are not backed up.
 - **Run the setup wizard again:** Add `args: ["--reconfigure"]` to the container in
   `apps/share/share.yaml`, push, and open `/setup/` at home. Then remove the line and push.
 - **Uploads from outside the home** go through the tunnel. This is acceptable for some uploads. The
