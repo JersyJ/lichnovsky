@@ -116,7 +116,7 @@ grafana:
   grafana.ini:
     plugins:
       disable_plugins: >-
-        elasticsearch,mssql,tempo,zipkin,influxdb,stackdriver,grafana-pyroscope-datasource,mysql,jaeger,opentsdb,grafana-exploretraces-app,grafana-pyroscope-app
+        cloudwatch,grafana-azure-monitor-datasource,elasticsearch,mssql,tempo,zipkin,influxdb,stackdriver,grafana-pyroscope-datasource,mysql,jaeger,opentsdb,grafana-exploretraces-app,grafana-pyroscope-app
   ingress:
     enabled: true
     ingressClassName: traefik
