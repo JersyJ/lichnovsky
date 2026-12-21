@@ -1,0 +1,90 @@
+# Builds the Herdr workstation image from herdr/ and deploys it by committing the new tag to
+# apps/herdr/kustomization.yaml. Same shape as web.yml.
+name: herdr
+
+on:
+  push:
+    branches: [main]
+    paths: ["herdr/**", ".github/workflows/herdr.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: herdr
+  cancel-in-progress: false
+
+env:
+  DOCKER_METADATA_SHORT_SHA_LENGTH: 12
+  DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
+    outputs:
+      tag: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Fetch the release asset's SHA-256 from GitHub; the Dockerfile verifies the download against it.
+      - name: Herdr checksum
+        id: herdr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^ARG HERDR_VERSION=([0-9][0-9.]*)$/\1/p' herdr/Dockerfile)
+          [[ -n $version ]] || { echo "HERDR_VERSION not found in herdr/Dockerfile"; exit 1; }
+          digest=$(gh api "repos/herdrdev/herdr/releases/tags/v$version" \
+            --jq '.assets[] | select(.name == "herdr-linux-aarch64") | .digest')
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no checksum for herdr v$version: '$digest'"; exit 1; }
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ghcr.io/jersyj/lichnovsky-herdr
+          tags: type=sha
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: herdr
+          platforms: linux/arm64
+          build-args: HERDR_SHA256=${{ steps.herdr.outputs.sha256 }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          cache-from: type=gha,scope=herdr
+          cache-to: type=gha,mode=max,scope=herdr
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # commit the new tag
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Deploy (commit the new tag)
+        if: hashFiles('apps/herdr/kustomization.yaml') != ''
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          [[ $TAG =~ ^sha-[0-9a-f]{12}$ ]] || { echo "unexpected tag: '$TAG'"; exit 1; }
+          sed -i -E "s|^( *newTag:).*|\1 \"$TAG\"|" apps/herdr/kustomization.yaml
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "herdr: deploy $TAG"
+          git pull --rebase
+          git push

@@ -49,7 +49,10 @@ BUILTIN_GROUPS = {
 }
 WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
 # Deliberate exceptions to apps/ hardening rules: (namespace, kind, name, check_name)
-HARDENING_ALLOWLIST = set()
+HARDENING_ALLOWLIST = {
+    # Herdr workstation runs read-only kubectl via ServiceAccount herdr/agent (platform/cluster/herdr-rbac.yaml).
+    ("herdr", "Deployment", "herdr", "automount"),
+}
 # App namespaces exempt from Ingress NetworkPolicy enforcement (hostNetwork pods ignore NetworkPolicy)
 NETPOL_EXEMPT_NAMESPACES = {"dns"}
 

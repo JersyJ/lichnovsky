@@ -125,7 +125,7 @@ To run it immediately: `kubectl -n backups create job --from=cronjob/restic-prun
 ```
 Vaultwarden, Papra, Gokapi, Steward, Uptime Kuma ── SQLite snapshots (02:30-02:55) ─┐
 Immich DB ───────────────────────────────────────── pg_dump (03:00) ────────────────┤
-AdGuard, media (*arr zips) ─────────────────────────────────────────────────────────┼──► k8up/restic (03:30-04:30) ──► rest-server ──► /srv/backup/restic/<ns>
+AdGuard, media (*arr zips), Herdr ──────────────────────────────────────────────────┼──► k8up/restic (03:30-04:35) ──► rest-server ──► /srv/backup/restic/<ns>
 k3s etcd snapshots (each 12 h) ─────────────────────────────────────────────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
 ```
 
@@ -134,7 +134,7 @@ k3s etcd snapshots (each 12 h) ────────────────�
 | Manifests, configuration, sealed secrets | GitHub | Each push |
 | Private key of Sealed Secrets | Password manager and offline | Once after installation (automatic 30-day rotation is disabled; back up again only after intentional manual rotation) |
 | restic password, Grafana password, k3s token | Password manager | When you make them |
-| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Jellyfin, Lingarr, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database, Steward inbox state | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
+| Vaultwarden, Papra, Uptime Kuma, AdGuard, media stack settings (Jellyfin, Lingarr, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent), Gokapi settings and database, Steward inbox state, Herdr home folder | SD card | Each day. Keep 7 daily, 4 weekly, 6 monthly (`restic-prune`, each week). `restic check` each week. |
 | etcd (cluster state) | SD card | Each 12 hours. Keep 10. |
 | **No backup:** Prometheus and Loki data, Jellyfin media library (and downloads), Immich photo library, the files that Gokapi shares (they are in R2 and expire) | – | You can make them again, or they are too large for the card |
 
@@ -509,6 +509,36 @@ Viewer ─── link ─────────┘  the video comes directly f
 - **Uploads from outside the home** go through the tunnel. This is acceptable for some uploads. The
   terms of Cloudflare are mainly about the delivery of video, and that goes directly from R2.
 
+## Herdr (coding agents)
+
+[Herdr](https://herdr.dev) runs Claude Code sessions in an isolated pod on the Pi (`apps/herdr/`,
+image built from `herdr/` by `.github/workflows/herdr.yml`). Sessions keep working when the laptop
+disconnects, and you attach over key-only SSH on `192.168.50.244:2222` (LAN and Tailscale only;
+never on Cloudflare).
+
+- **Isolation:** Unprivileged UID `1000`, read-only root filesystem, `1 GiB` memory limit (fits 1–2
+  Claude Code sessions), SSH agent forwarding disabled, and strictly **read-only** cluster RBAC
+  (`platform/cluster/herdr-rbac.yaml`, no Secrets, no `pods/exec`, no writes). Changes go through
+  Git PRs.
+- **Host firewall:** Port `2222/tcp` must be allowed from LAN/Tailscale in `ufw`
+  (`host/02-setup-pi.sh`).
+
+**First-time setup after first CI build:**
+
+1. Make the GHCR package `lichnovsky-herdr` public (same as `lichnovsky-web` in [setup.md](setup.md)).
+2. Add an SSH entry on your laptop (`~/.ssh/config`):
+   ```
+   Host herdr
+     HostName 192.168.50.244
+     Port 2222
+     User agent
+   ```
+3. Run `ssh herdr` (verify the host key fingerprint against `kubectl -n herdr logs deploy/herdr`),
+   then run `claude` (login), `gh auth login` (fine-grained token scoped only to repos you want),
+   and `herdr integration install claude`.
+4. Optionally add `herdr machine add herdr` on your laptop for the unified sidebar, and a TCP
+   monitor for `herdr-ssh.herdr.svc.cluster.local:2222` in Uptime Kuma.
+
 ## Add a second Pi
 
 1. On the new board, do [setup.md](setup.md) step 3, up to and including the host scripts `01` and
@@ -549,6 +579,6 @@ availability.
 | Backups fail, and the rest-server pod is `Pending` | The SD card is not mounted (`findmnt /srv/backup`). Install the card again and run `sudo mount /srv/backup`. |
 | A large upload fails away from home, but works at home | The 100 MB request limit of Cloudflare. Use Tailscale. |
 | Tailscale is slow away from home | The connection uses a relay. Do the [Tailscale check](#check-tailscale). |
-| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv`, `status` and `web` have explicit Ingress and Egress NetworkPolicies (only Traefik — and Uptime Kuma where monitored — may reach them; internal apps like `flaresolverr` and `lingarr` have no external ingress). Pods in `steward` can connect only to DNS and the internet on port 443 (web push). Only Traefik can connect into `monitoring` (Grafana). On the Pi host, `ufw` (over `iptables-nft`) allows LAN/Tailscale only on ports 22, 53, 80, 443, 6443, 41641/udp, and 50413. Add the connection to the policy of that namespace or to `host/02-setup-pi.sh`. |
+| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv`, `status` and `web` have explicit Ingress and Egress NetworkPolicies (only Traefik — and Uptime Kuma where monitored — may reach them; internal apps like `flaresolverr` and `lingarr` have no external ingress). Pods in `steward` can connect only to DNS and the internet on port 443 (web push). Only Traefik can connect into `monitoring` (Grafana). On the Pi host, `ufw` (over `iptables-nft`) allows LAN/Tailscale only on ports 22, 53, 80, 443, 2222, 6443, 41641/udp, and 50413. Add the connection to the policy of that namespace or to `host/02-setup-pi.sh`. |
 | A NetworkPolicy has no effect | The k3s policy controller cannot read the firewall rules. On the Pi, `sudo journalctl -u k3s \| grep "Aborting sync"` shows it. Usually Tailscale runs in nftables mode: do the [Tailscale check](#check-tailscale). |
 | No Tailscale access after the subnet router restarts | Remove `platform/tailscale/connector-host-network.yaml` in Git, push, and delete the `ts-pi-lan-*` pod. At home, `sudo tailscale set --accept-routes=false` on the laptop gives access through the LAN. |

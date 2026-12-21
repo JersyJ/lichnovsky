@@ -1,0 +1,12 @@
+# The image source lives in herdr/. CI (.github/workflows/herdr.yml) commits new tags here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: herdr
+components:
+  - ../../components/netpol-egress-app
+resources:
+  - herdr.yaml
+images:
+  - name: herdr
+    newName: ghcr.io/jersyj/lichnovsky-herdr
+    newTag: "sha-000000000000"

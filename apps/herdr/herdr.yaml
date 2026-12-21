@@ -1,0 +1,143 @@
+# Herdr: persistent AI coding-agent workstation (Claude Code + Herdr), reached by key-only SSH on
+# 192.168.50.244:2222 from home LAN and Tailscale (not on Cloudflare). Read-only cluster RBAC lives
+# in platform/cluster/herdr-rbac.yaml so AppProject/apps stays strictly namespace-scoped.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: herdr-home
+  namespace: herdr
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    k8up.io/backup: "true"     # repos, Herdr sessions, SSH host key, Claude/gh logins
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: herdr-authorized-keys
+  namespace: herdr
+data:
+  authorized_keys: |
+    ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAT9f1FICpI2EEK9r/T/u2oNMQrQzs0dFei1KBNRX4tO ROGM-kali
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent
+  namespace: herdr
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: herdr
+  namespace: herdr
+  labels:
+    app: herdr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # one home volume, one Herdr server
+  selector:
+    matchLabels:
+      app: herdr
+  template:
+    metadata:
+      labels:
+        app: herdr
+    spec:
+      serviceAccountName: agent
+      automountServiceAccountToken: true   # read-only kubectl (platform/cluster/herdr-rbac.yaml)
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: herdr
+          image: herdr                     # set by kustomization.yaml (images)
+          env:
+            - { name: TZ, value: "Europe/Prague" }
+          ports:
+            - name: ssh
+              containerPort: 2222
+          volumeMounts:
+            - { name: home, mountPath: /home/agent }
+            - { name: authorized-keys, mountPath: /etc/herdr, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            tcpSocket: { port: ssh }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: ssh }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: herdr-home
+        - name: authorized-keys
+          configMap:
+            name: herdr-authorized-keys
+            defaultMode: 0444
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi
+---
+# SSH on the Pi's LAN IP (ServiceLB). Reachable on LAN and Tailscale (requires ufw allow 2222/tcp).
+apiVersion: v1
+kind: Service
+metadata:
+  name: herdr-ssh
+  namespace: herdr
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app: herdr
+  ports:
+    - name: ssh
+      port: 2222
+      targetPort: ssh
+---
+# Incoming: SSH (:2222) only from LAN, Tailscale, k3s ServiceLB forwarder, and Uptime Kuma.
+# Outgoing policy comes from components/netpol-egress-app (included in kustomization.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: herdr
+  namespace: herdr
+spec:
+  podSelector:
+    matchLabels: { app: herdr }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - ipBlock: { cidr: 192.168.50.0/24 }
+        - ipBlock: { cidr: 100.64.0.0/10 }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { svccontroller.k3s.cattle.io/svcname: herdr-ssh }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: status }
+          podSelector:
+            matchLabels: { app: uptime-kuma }
+      ports:
+        - { port: 2222, protocol: TCP }

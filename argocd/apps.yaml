@@ -29,6 +29,7 @@ spec:
           - { name: web, path: apps/web, namespace: web, project: apps }
           - { name: share, path: apps/share, namespace: share, project: apps }
           - { name: steward, path: apps/steward, namespace: steward, project: apps }
+          - { name: herdr, path: apps/herdr, namespace: herdr, project: apps }
           # Uncomment after moving argocd/later/immich/cloudnative-pg.yaml into argocd/ and enabling
           # public_services.photos.enabled in cloudflare/tunnel.tf:
           # - { name: immich, path: apps/immich, namespace: photos, project: apps }

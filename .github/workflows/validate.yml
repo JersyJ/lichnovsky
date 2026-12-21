@@ -53,7 +53,7 @@ jobs:
           fi
 
       - name: Lint shell scripts
-        run: shellcheck host/*.sh scripts/*.sh
+        run: shellcheck host/*.sh scripts/*.sh herdr/*.sh
 
       - name: Validate OpenTofu
         run: |

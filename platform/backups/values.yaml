@@ -35,3 +35,6 @@ namespaces:
     backup: "30 4 * * *"
     check: "30 5 * * 0"
     sqlite: { name: steward, schedule: "50 2 * * *", uid: 1000, pvc: steward-data, db: state.db }
+  - name: herdr
+    backup: "35 4 * * *"
+    check: "35 5 * * 0"

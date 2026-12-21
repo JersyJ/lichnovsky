@@ -1,0 +1,60 @@
+# Strictly read-only cluster visibility for the Herdr agent pod (ServiceAccount herdr/agent).
+# Lives in platform/cluster (project: platform) so AppProject/apps remains namespace-scoped only.
+# Never grants Secrets, pods/exec, or write/patch verbs — agents make changes through Git PRs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: herdr-agent-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: agent
+    namespace: herdr
+---
+# Cluster-scoped resources and platform CRDs omitted by the built-in `view` role (explicit lists,
+# never "*" on core group so Secrets stay inaccessible).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: herdr-agent-read
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io, apiextensions.k8s.io, scheduling.k8s.io, admissionregistration.k8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles, clusterrolebindings, roles, rolebindings]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]          # kubectl top
+    resources: [nodes, pods]
+    verbs: [get, list]
+  - apiGroups:
+      - argoproj.io
+      - bitnami.com
+      - cert-manager.io
+      - acme.cert-manager.io
+      - k8up.io
+      - monitoring.coreos.com
+      - traefik.io
+      - tailscale.com
+      - helm.cattle.io
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: herdr-agent-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: herdr-agent-read
+subjects:
+  - kind: ServiceAccount
+    name: agent
+    namespace: herdr
