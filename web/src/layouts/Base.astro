@@ -31,6 +31,7 @@ const {
   :root {
     --sans: "Overpass Variable", ui-sans-serif, system-ui, sans-serif;
     --mono: "Overpass Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
     --ground: #ffffff;
     --ink: #0b1b4d;
     --ink-soft: #3d4a73;
@@ -40,7 +41,6 @@ const {
     --tunnel-text: #b35600;
     --home: #a45a00;
     --tailscale: #0098d4;
-    --tailscale-text: #0077a8;
     --apps: #9b0056;
     --admin: #9aa3ab;
     --admin-text: #5f6972;
@@ -59,10 +59,8 @@ const {
       --tunnel-text: #f7a660;
       --home: #c98a3e;
       --tailscale: #2fb3e8;
-      --tailscale-text: #5cc6ef;
       --apps: #d1377f;
       --admin: #7c8791;
-      --admin-text: #5f6972;
       --up: #2cc46b;
       --down: #f0524d;
       --wait: #f0b72c;
@@ -70,7 +68,7 @@ const {
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--ink-faint) var(--ground); }
   body {
     margin: 0;
     background: var(--ground);
@@ -82,5 +80,4 @@ const {
   a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
   a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
   ::selection { background: var(--ink); color: var(--ground); }
-  html { scrollbar-color: var(--ink-faint) var(--ground); }
 </style>

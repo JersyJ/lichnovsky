@@ -161,7 +161,7 @@ const signIn = lines.some((l) => l.services.some((s) => s.access === "sign-in" &
   @media (min-width: 62.5rem) and (hover: hover) { .hint.pointer { display: inline; } }
   @media not ((min-width: 62.5rem) and (hover: hover)) { .hint.touch { display: inline; } }
   .notice { display: grid; margin: 1.75rem 0 0; color: var(--ink-faint); font-size: 0.8125rem; }
-  .notice > span { grid-area: 1 / 1; opacity: 0; transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+  .notice > span { grid-area: 1 / 1; opacity: 0; transition: opacity 0.6s var(--ease); }
   .notice > span.on { opacity: 1; }
   .notice > span:not(.on) { pointer-events: none; }
   .notice .plain { color: var(--ink-soft); font-weight: 600; }
