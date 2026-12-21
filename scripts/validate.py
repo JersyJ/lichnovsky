@@ -176,26 +176,42 @@ def local_charts(workdir):
     return out
 
 
+def _enabled_git_sources():
+    """Yield (path, recurse) for every enabled Git-path Application and ApplicationSet element."""
+    for f in sorted((ROOT / "argocd").glob("*.yaml")):
+        for d in docs(f):
+            kind = d.get("kind")
+            spec = d.get("spec") or {}
+            if kind == "Application":
+                src = spec.get("source") or {}
+                if src.get("path"):
+                    yield src["path"], bool((src.get("directory") or {}).get("recurse"))
+            elif kind == "ApplicationSet":
+                recurse = bool((((spec.get("template") or {}).get("spec") or {}).get("source") or {})
+                               .get("directory", {}).get("recurse"))
+                for gen in spec.get("generators") or []:
+                    for elem in (gen.get("list") or {}).get("elements") or []:
+                        if elem.get("path"):
+                            yield elem["path"], recurse
+
+
 def stage_check(rendered_enabled, kustomized, local_helm):
     provided = {(d["spec"]["group"], d["spec"]["names"]["kind"])
                 for f in rendered_enabled for d in docs(f) if d.get("kind") == "CustomResourceDefinition"}
     problems = []
-    for f in sorted((ROOT / "argocd").glob("*.yaml")):
-        src = yaml.safe_load(f.read_text())["spec"].get("source") or {}
-        if not src.get("path"):
-            continue
-        base = ROOT / src["path"]
+    for path_str, recurse in _enabled_git_sources():
+        base = ROOT / path_str
         if base in kustomized:
             files = [kustomized[base]]
         elif base in local_helm:
             files = [local_helm[base]]
         else:
-            files = base.rglob("*.yaml") if src.get("directory", {}).get("recurse") else base.glob("*.yaml")
+            files = base.rglob("*.yaml") if recurse else base.glob("*.yaml")
         for m in sorted(files):
             for d in docs(m):
                 group = d.get("apiVersion", "").rpartition("/")[0]
                 if group not in BUILTIN_GROUPS and (group, d.get("kind")) not in provided:
-                    problems.append(f"{src['path']}: {d.get('kind')} ({group}) needs a CRD "
+                    problems.append(f"{path_str}: {d.get('kind')} ({group}) needs a CRD "
                                     f"that no enabled app installs")
     return problems
 
@@ -362,9 +378,11 @@ def main():
 
     jobs = []
     for f in sorted((ROOT / "argocd").rglob("*.yaml")):
-        app = yaml.safe_load(f.read_text())
-        spec = app["spec"]
-        jobs += [(f, app, s) for s in spec.get("sources") or [spec.get("source")] if s and s.get("chart")]
+        for app in docs(f):
+            if app.get("kind") != "Application":
+                continue
+            spec = app.get("spec") or {}
+            jobs += [(f, app, s) for s in spec.get("sources") or [spec.get("source")] if s and s.get("chart")]
 
     failed = False
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor() as pool:

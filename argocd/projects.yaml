@@ -1,0 +1,53 @@
+# AppProjects enforce least privilege between cluster-scoped platform components and strictly
+# namespace-scoped user applications. Wave -11 ensures projects exist before wave -10 argocd.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-11"
+spec:
+  description: Cluster-scoped platform controllers, infrastructure, monitoring, and backups
+  sourceRepos:
+    - git@github.com:JersyJ/lichnovsky.git
+    - https://argoproj.github.io/argo-helm
+    - https://bitnami.github.io/sealed-secrets
+    - https://charts.jetstack.io
+    - https://prometheus-community.github.io/helm-charts
+    - https://k8up-io.github.io/k8up
+    - https://pkgs.tailscale.com/helmcharts
+    - https://grafana.github.io/helm-charts
+    - https://cloudnative-pg.github.io/charts
+  destinations:
+    # Includes all namespaces so platform/cluster secrets and platform/backups k8up Schedules can
+    # deploy into backed-up app namespaces.
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-11"
+spec:
+  description: Strictly namespace-scoped homelab applications (no cluster-scoped resources)
+  sourceRepos:
+    - git@github.com:JersyJ/lichnovsky.git
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: web }
+    - { server: https://kubernetes.default.svc, namespace: vaultwarden }
+    - { server: https://kubernetes.default.svc, namespace: papra }
+    - { server: https://kubernetes.default.svc, namespace: dns }
+    - { server: https://kubernetes.default.svc, namespace: tv }
+    - { server: https://kubernetes.default.svc, namespace: share }
+    - { server: https://kubernetes.default.svc, namespace: steward }
+    - { server: https://kubernetes.default.svc, namespace: status }
+    - { server: https://kubernetes.default.svc, namespace: photos }
+    # Add cnpg-system when enabling Immich (apps/immich/database.yaml declares a cnpg-operator PodMonitor).
+  clusterResourceWhitelist: []

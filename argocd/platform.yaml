@@ -1,21 +1,23 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: cloudflared
+  name: platform
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: "-8"
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: platform
   source:
     repoURL: git@github.com:JersyJ/lichnovsky.git
     targetRevision: main
-    path: platform/cloudflared
+    path: platform/cluster
+    directory:
+      recurse: true
   destination:
     server: https://kubernetes.default.svc
-    namespace: networking
+    namespace: kube-system
   syncPolicy:
     automated:
       prune: true

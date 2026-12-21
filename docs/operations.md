@@ -16,7 +16,8 @@ images.
 
 - **New secret:** Add a case in `scripts/seal.sh`. Start the file name with `sealed-`, because
   gitleaks ignores only these files.
-- **New app:** Add a folder in `apps/` and an Application in `argocd/`.
+- **New app:** Add a Kustomize folder in `apps/` and an element in `argocd/apps.yaml` (and its
+  namespace in `platform/cluster/namespaces.yaml` and `argocd/projects.yaml`).
 - **Website:** Edit `web/` and push. CI builds and deploys the website. Refer to
   [web/README.md](../web/README.md).
 - **Media stack settings** (quality profiles, naming, download client, Discord connection, app
@@ -224,8 +225,8 @@ Do a restore test each quarter. If you do not test a backup, you do not know tha
 
 ## Enable Immich
 
-Immich (with CloudNativePG for Postgres) is ready in `argocd/later/immich/`, but it is not deployed.
-Immich operates **without machine learning**, because of the RAM (refer to
+Immich (with CloudNativePG for Postgres in `argocd/later/immich/cloudnative-pg.yaml`) is ready, but
+it is not deployed. Immich operates **without machine learning**, because of the RAM (refer to
 [architecture.md → Memory](architecture.md#memory)).
 
 - **Not available without machine learning:** smart search ("dog on a beach"), faces and persons,
@@ -235,7 +236,9 @@ Immich operates **without machine learning**, because of the RAM (refer to
 
 1. Set `public_services.photos.enabled = true` in `cloudflare/tunnel.tf` and run
    `tofu -chdir=cloudflare apply` to publish `photos.lichnovsky.eu`.
-2. Run `git mv argocd/later/immich/*.yaml argocd/ && git commit -m "feat: enable Immich" && git push`.
+2. Move `argocd/later/immich/cloudnative-pg.yaml` into `argocd/`, uncomment the `immich` element in
+   `argocd/apps.yaml`, add `cnpg-system` to `AppProject/apps` destinations in `argocd/projects.yaml`,
+   commit, and push.
 3. Open `https://photos.lichnovsky.eu`. The first user becomes the admin.
 4. Disable machine learning: **Administration → Settings → Machine Learning**. There is no
    machine-learning container, thus the jobs can only fail.

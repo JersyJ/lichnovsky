@@ -1,5 +1,5 @@
 # Alerts from the logs: failed logins. Loki evaluates these rules and sends the alerts to
-# Alertmanager, thus they go to Discord like all other alerts (argocd/16-loki.yaml sets this up).
+# Alertmanager, thus they go to Discord like all other alerts (argocd/loki.yaml sets this up).
 # The rules sidecar of Loki loads each ConfigMap with the label loki_rule. The annotation (the
 # default name that the sidecar reads) puts the file in the folder of the tenant "fake", which is
 # the tenant name when auth_enabled is false.

@@ -44,7 +44,7 @@ All apps are also available at home and through Tailscale. For the details, refe
 
 ```
 bootstrap/    apply one time by hand: the root app
-argocd/       Argo CD Applications (later/ = not yet enabled)
+argocd/       AppProjects (projects.yaml), ApplicationSet (apps.yaml), and foundation Applications (later/ = not yet enabled)
 components/   reusable Kustomize Components (shared NetworkPolicies)
 platform/     platform layer: Helm values/, cluster/, cloudflared/, tailscale/, monitoring/, backups/ Helm chart
 apps/         application layer (standardized Kustomize folders)

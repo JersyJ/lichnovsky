@@ -1,4 +1,4 @@
-# Used by the bootstrap `helm install`, then by argocd/00-argocd.yaml (Argo CD manages itself).
+# Used by the bootstrap `helm install`, then by argocd/argocd.yaml (Argo CD manages itself).
 global:
   domain: argocd.lichnovsky.eu
 

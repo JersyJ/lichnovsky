@@ -1,7 +1,7 @@
 # The rest-server is append-only, so no backup login can delete snapshots. This job removes old
 # snapshots instead: each Sunday, directly on the backup disk, with the same retention that k8up
 # had (7 daily, 4 weekly, 6 monthly for each volume). It runs after the weekly checks (05:05-05:50).
-# The image is the one k8up uses (argocd/13-k8up.yaml installs it), thus the same restic version
+# The image is the one k8up uses (argocd/k8up.yaml installs it), thus the same restic version
 # writes and prunes. A failed run shows in Discord (alert KubeJobFailed).
 # Run it now: kubectl -n backups create job --from=cronjob/restic-prune restic-prune-now
 apiVersion: batch/v1

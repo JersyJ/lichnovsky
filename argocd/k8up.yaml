@@ -1,3 +1,4 @@
+# Intentionally omits resources-finalizer to prevent accidental CRD/controller deletion.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -6,7 +7,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-7"
 spec:
-  project: default
+  project: platform
   sources:
     - repoURL: https://k8up-io.github.io/k8up
       chart: k8up

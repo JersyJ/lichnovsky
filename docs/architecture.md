@@ -197,13 +197,14 @@ starts. `platform/values/argocd.yaml` adds the Application health check that mak
 
 | Wave | Applications | Reason |
 |---|---|---|
+| -11 | `projects` (`AppProject/platform`, `AppProject/apps`) | Enforces cluster-scoped vs strictly namespace-scoped RBAC before any Application syncs |
 | -10 | `argocd` | Manages its own upgrades |
 | -9 | `sealed-secrets`, `cert-manager` | All later waves need secrets or certificates |
-| -8 | `platform` | Namespaces, infrastructure secrets, ClusterIssuer, wildcard certificate, Traefik configuration |
+| -8 | `platform` | Namespaces, cluster-scoped PVs (`storage.yaml`), infrastructure secrets, ClusterIssuer, wildcard certificate, Traefik configuration |
 | -7 | `kube-prometheus-stack`, `k8up`, `tailscale-operator` (+ `cloudnative-pg`) | Install the CRDs that later apps use |
 | -6 | `loki`, `tailscale-config` | Need the Tailscale CRDs. Alloy needs Loki. |
 | -5 | `alloy` | Needs Loki |
-| 0 | All apps | |
+| 0 | `apps` (`ApplicationSet`) | Deploys all wave-0 Git-path applications |
 | 1 | `backups` | Needs the k8up CRDs and the volumes of the apps |
 
 `scripts/validate.py` makes sure of this order. For each custom resource in an enabled app, an

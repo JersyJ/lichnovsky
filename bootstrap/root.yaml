@@ -1,4 +1,6 @@
 # The only manifest applied by hand. Syncs argocd/*.yaml, which deploys everything else.
+# Intentionally non-recursive (no directory.recurse: true) so argocd/later/ stays excluded until
+# explicitly moved into argocd/.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

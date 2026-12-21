@@ -1,25 +1,26 @@
+# Intentionally omits resources-finalizer to prevent accidental CRD/controller deletion.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: alloy
+  name: tailscale-operator
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "-5"
+    argocd.argoproj.io/sync-wave: "-7"
 spec:
-  project: default
+  project: platform
   sources:
-    - repoURL: https://grafana.github.io/helm-charts
-      chart: alloy
-      targetRevision: 1.15.0
+    - repoURL: https://pkgs.tailscale.com/helmcharts
+      chart: tailscale-operator
+      targetRevision: 1.104.4
       helm:
         valueFiles:
-          - $values/platform/values/alloy.yaml
+          - $values/platform/values/tailscale-operator.yaml
     - repoURL: git@github.com:JersyJ/lichnovsky.git
       targetRevision: main
       ref: values
   destination:
     server: https://kubernetes.default.svc
-    namespace: monitoring
+    namespace: tailscale
   syncPolicy:
     automated:
       prune: true

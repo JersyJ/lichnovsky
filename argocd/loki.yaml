@@ -1,25 +1,26 @@
+# Intentionally omits resources-finalizer to prevent accidental CRD/controller deletion.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: tailscale-operator
+  name: loki
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "-7"
+    argocd.argoproj.io/sync-wave: "-6"
 spec:
-  project: default
+  project: platform
   sources:
-    - repoURL: https://pkgs.tailscale.com/helmcharts
-      chart: tailscale-operator
-      targetRevision: 1.104.4
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: loki
+      targetRevision: 7.5.0
       helm:
         valueFiles:
-          - $values/platform/values/tailscale-operator.yaml
+          - $values/platform/values/loki.yaml
     - repoURL: git@github.com:JersyJ/lichnovsky.git
       targetRevision: main
       ref: values
   destination:
     server: https://kubernetes.default.svc
-    namespace: tailscale
+    namespace: monitoring
   syncPolicy:
     automated:
       prune: true

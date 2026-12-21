@@ -1,0 +1,55 @@
+# Single ApplicationSet for all wave-0 Git-path applications.
+# preserveResourcesOnDeletion keeps generated Applications (and their PVCs) intact if an element is
+# ever removed accidentally.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - list:
+        elements:
+          - { name: cloudflared, path: platform/cloudflared, namespace: networking, project: platform }
+          - { name: monitors, path: platform/monitoring, namespace: monitoring, project: platform }
+          - { name: adguard, path: apps/adguard, namespace: dns, project: apps }
+          - { name: vaultwarden, path: apps/vaultwarden, namespace: vaultwarden, project: apps }
+          - { name: papra, path: apps/papra, namespace: papra, project: apps }
+          - { name: media, path: apps/media, namespace: tv, project: apps }
+          - { name: uptime-kuma, path: apps/status, namespace: status, project: apps }
+          - { name: web, path: apps/web, namespace: web, project: apps }
+          - { name: share, path: apps/share, namespace: share, project: apps }
+          - { name: steward, path: apps/steward, namespace: steward, project: apps }
+          # Uncomment after moving argocd/later/immich/cloudnative-pg.yaml into argocd/ and enabling
+          # public_services.photos.enabled in cloudflare/tunnel.tf:
+          # - { name: immich, path: apps/immich, namespace: photos, project: apps }
+  template:
+    metadata:
+      name: "{{ .name }}"
+      namespace: argocd
+      annotations:
+        argocd.argoproj.io/sync-wave: "0"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: "{{ .project }}"
+      source:
+        repoURL: git@github.com:JersyJ/lichnovsky.git
+        targetRevision: main
+        path: "{{ .path }}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
