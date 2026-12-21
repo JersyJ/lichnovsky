@@ -1,0 +1,27 @@
+# Only pods from the backed-up namespaces plus monitoring may talk to rest-server.
+# Keep `monitoring` allowed even though nothing in monitoring is backed up: Prometheus scrapes
+# ServiceMonitor/rest-server and platform/monitoring/canary.yaml uses rest-server:8000 as its
+# connectivity control probe.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rest-server
+  namespace: backups
+spec:
+  podSelector:
+    matchLabels:
+      app: rest-server
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  {{- range .Values.namespaces }}
+                  - {{ .name }}
+                  {{- end }}
+                  - monitoring
+      ports:
+        - port: 8000

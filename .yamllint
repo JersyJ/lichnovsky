@@ -1,4 +1,6 @@
 extends: default
+ignore: |
+  platform/backups/templates/
 rules:
   line-length: { max: 130, allow-non-breakable-inline-mappings: true }   # SealedSecret values
   document-start: disable

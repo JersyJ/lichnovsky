@@ -1,4 +1,4 @@
-# Argo CD manages itself; values in bootstrap/argocd-values.yaml.
+# Argo CD manages itself; values in platform/values/argocd.yaml.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -15,7 +15,7 @@ spec:
       helm:
         releaseName: argocd
         valueFiles:
-          - $values/bootstrap/argocd-values.yaml
+          - $values/platform/values/argocd.yaml
     - repoURL: git@github.com:JersyJ/lichnovsky.git
       targetRevision: main
       ref: values

@@ -1,0 +1,30 @@
+{{- range .Values.namespaces }}
+---
+apiVersion: k8up.io/v1
+kind: Schedule
+metadata:
+  name: nightly
+  namespace: {{ .name }}
+spec:
+  podSecurityContext:
+    runAsUser: 0
+    runAsGroup: 0
+  backend:
+    repoPasswordSecretRef:
+      name: k8up-repo
+      key: RESTIC_PASSWORD
+    rest:
+      url: http://rest-server.backups.svc.cluster.local:8000/{{ .name }}
+      userSecretRef:
+        name: k8up-repo
+        key: REST_USER
+      passwordSecretReg:     # sic: the field name in k8up's CRD really is "Reg"
+        name: k8up-repo
+        key: REST_PASSWORD
+  backup:
+    schedule: {{ .backup | quote }}
+    failedJobsHistoryLimit: 3
+    successfulJobsHistoryLimit: 1
+  check:
+    schedule: {{ .check | quote }}
+{{- end }}

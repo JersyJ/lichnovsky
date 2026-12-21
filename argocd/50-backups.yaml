@@ -13,8 +13,8 @@ spec:
     repoURL: git@github.com:JersyJ/lichnovsky.git
     targetRevision: main
     path: platform/backups
-    directory:
-      recurse: true
+    helm:
+      releaseName: backups
   destination:
     server: https://kubernetes.default.svc
     namespace: backups

@@ -153,16 +153,30 @@ def render(job, workdir):
 
 
 def kustomize(workdir):
-    """{folder: rendered file} for every Kustomize folder."""
+    """{folder: rendered file} for every Kustomize Kustomization folder (excluding Components)."""
     out = {}
     for k in sorted(ROOT.glob("*/**/kustomization.yaml")):
+        if (yaml.safe_load(k.read_text()) or {}).get("kind") == "Component":
+            continue
         dest = workdir / f"kustomize-{k.parent.relative_to(ROOT).as_posix().replace('/', '-')}.yaml"
         dest.write_text(run(["kubectl", "kustomize", str(k.parent)]))
         out[k.parent] = dest
     return out
 
 
-def stage_check(rendered_enabled, kustomized):
+def local_charts(workdir):
+    """{folder: rendered file} for every local Helm chart (*/**/Chart.yaml)."""
+    out = {}
+    for c in sorted(ROOT.glob("*/**/Chart.yaml")):
+        meta = yaml.safe_load(c.read_text()) or {}
+        name = meta.get("name", c.parent.name)
+        dest = workdir / f"localchart-{c.parent.relative_to(ROOT).as_posix().replace('/', '-')}.yaml"
+        dest.write_text(run(["helm", "template", name, str(c.parent), "--namespace", name]))
+        out[c.parent] = dest
+    return out
+
+
+def stage_check(rendered_enabled, kustomized, local_helm):
     provided = {(d["spec"]["group"], d["spec"]["names"]["kind"])
                 for f in rendered_enabled for d in docs(f) if d.get("kind") == "CustomResourceDefinition"}
     problems = []
@@ -173,6 +187,8 @@ def stage_check(rendered_enabled, kustomized):
         base = ROOT / src["path"]
         if base in kustomized:
             files = [kustomized[base]]
+        elif base in local_helm:
+            files = [local_helm[base]]
         else:
             files = base.rglob("*.yaml") if src.get("directory", {}).get("recurse") else base.glob("*.yaml")
         for m in sorted(files):
@@ -372,13 +388,15 @@ def main():
         extract_crd_schemas(rendered, crd_dir)
 
         kustomized = kustomize(workdir)
+        local_helm = local_charts(workdir)
+        skip_dirs = [ROOT / "platform/values", *kustomized.keys(), *local_helm.keys()]
         entries = []
         for scope in ("apps", "platform", "argocd", "bootstrap"):
             for p in sorted((ROOT / scope).rglob("*.yaml")):
-                if p.name == "argocd-values.yaml" or any(k in p.parents for k in kustomized):
+                if any(d in p.parents for d in skip_dirs):
                     continue
                 entries.append((p.relative_to(ROOT).as_posix(), p, scope))
-        for folder, out in sorted(kustomized.items()):
+        for folder, out in sorted({**kustomized, **local_helm}.items()):
             rel = folder.relative_to(ROOT)
             entries.append((rel.as_posix(), out, rel.parts[0]))
         plain = [str(p) for _, p, _ in entries]
@@ -402,7 +420,7 @@ def main():
             print(res.stderr.strip())
 
         checks = [
-            ("stage", stage_check(rendered_enabled, kustomized),
+            ("stage", stage_check(rendered_enabled, kustomized, local_helm),
              "every custom resource in enabled apps has its CRD installed"),
             ("backup", backup_check(plain),
              "restic pods can start in every backed-up namespace"),

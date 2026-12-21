@@ -150,9 +150,9 @@ These settings keep the memory use low:
 - `GOMEMLIMIT=1300MiB` for k3s (`host/k3s-memory.conf`). Without it, Go lets the heap grow to
   approximately 2× its live data. This setting decreased k3s from 1.8 GB to 1.3 GB.
 - `GOMEMLIMIT=650MiB` for the Argo CD controller. Its cache also excludes resource types that change
-  frequently (Events, ACME orders). Refer to `bootstrap/argocd-values.yaml`.
+  frequently (Events, ACME orders). Refer to `platform/values/argocd.yaml`.
 - Grafana starts only the datasource plugins that are in use (`disable_plugins` in
-  `argocd/10-kube-prometheus-stack.yaml`). Each other plugin would be a process of 5–12 MB.
+  `platform/values/kube-prometheus-stack.yaml`). Each other plugin would be a process of 5–12 MB.
 - The kubelet reserves 768 Mi. If less than 256 Mi is free, the kubelet evicts pods
   (`host/k3s-config.yaml`). Thus, at a peak, one pod restarts and the Pi does not freeze.
 
@@ -169,15 +169,17 @@ The machine-learning models of Immich need 1–1.5 GB more, which is more than i
 
 ## Kubernetes structure
 
-Each app is **one YAML file with several resources**, separated by `---` (Deployment, Service,
-Ingress). Kubernetes recommends this for related objects. All parts of an app are in one location,
-and you apply them together.
+Every folder under `apps/` uses a lightweight `kustomization.yaml`. Shared policies (standard app
+egress and Traefik-only ingress `NetworkPolicy` templates) live in `components/` as Kustomize
+Components. All Helm chart values live in `platform/values/`. Cluster-scoped local
+`PersistentVolume`s (`media-library`, `backup-restic`) live in `platform/cluster/storage.yaml`.
+`platform/backups/` is a small local Helm chart driven by a single `namespaces:` list in
+`platform/backups/values.yaml`.
 
-Two apps are different:
-
-- The website (`apps/web/`) has one file for each resource and uses Kustomize. CI writes each new
-  image tag into the `images:` field.
-- The media stack (`apps/media/`) is one Argo CD app with one file for each program.
+- The website (`apps/web/`) has one file for each resource; CI writes each new image tag into
+  `apps/web/kustomization.yaml`.
+- Jellyfin and the media stack live together in `apps/media/` (namespace `tv`) and share the
+  `media-library` volume.
 
 **Namespaces:** Platform components use names for their function (`networking`, `monitoring`,
 `tailscale`, `backups`). Apps use `web`, `vaultwarden`, `papra`, `dns` (AdGuard), `tv`, `share`
@@ -191,7 +193,7 @@ namespace, you must seal its secrets again.
 ### Sync order
 
 Argo CD applies the Applications wave by wave. Each wave must be *Healthy* before the next wave
-starts. `bootstrap/argocd-values.yaml` adds the Application health check that makes this possible.
+starts. `platform/values/argocd.yaml` adds the Application health check that makes this possible.
 
 | Wave | Applications | Reason |
 |---|---|---|

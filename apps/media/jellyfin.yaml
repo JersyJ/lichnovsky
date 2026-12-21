@@ -1,26 +1,6 @@
 # No public hostname: Cloudflare's terms forbid proxying video. The Pi 5 has no HW encoder, so direct play.
-# Media is a local PersistentVolume, because baseline Pod Security blocks hostPath. The media stack
-# (apps/media) mounts the same claim, read-write.
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: media-library
-spec:
-  capacity:
-    storage: 1Ti
-  accessModes: ["ReadWriteOnce"]
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: local-media
-  local:
-    path: /srv/media          # created by host/02-setup-pi.sh
-  nodeAffinity:
-    required:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: In
-              values: [rpi-01]
----
+# Media is a local PersistentVolume (platform/cluster/storage.yaml), because baseline Pod Security
+# blocks hostPath. The media stack mounts the same claim, read-write.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

@@ -7,19 +7,16 @@ metadata:
     argocd.argoproj.io/sync-wave: "-7"
 spec:
   project: default
-  source:
-    repoURL: https://k8up-io.github.io/k8up
-    chart: k8up
-    targetRevision: 4.10.1
-    helm:
-      valuesObject:
-        k8up:
-          timezone: Europe/Prague
-          # Opt-in: only PVCs annotated k8up.io/backup: "true".
-          skipWithoutAnnotation: true
-        resources:
-          requests: { cpu: 10m, memory: 32Mi }
-          limits: { memory: 256Mi }
+  sources:
+    - repoURL: https://k8up-io.github.io/k8up
+      chart: k8up
+      targetRevision: 4.10.1
+      helm:
+        valueFiles:
+          - $values/platform/values/k8up.yaml
+    - repoURL: git@github.com:JersyJ/lichnovsky.git
+      targetRevision: main
+      ref: values
   destination:
     server: https://kubernetes.default.svc
     namespace: k8up
