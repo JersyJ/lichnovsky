@@ -23,7 +23,7 @@ spec:
           middlewares:
             - kube-system-strip-client-ip@kubernetescrd
             - kube-system-hsts@kubernetescrd
-            - kube-system-error-pages@kubernetescrd   # must exist (see error-pages.yaml)
+            - error-pages@file
       # Trusts X-Forwarded-* from cloudflared, so apps see the real client IP and https. Not on
       # the LoadBalancer, so LAN and Tailscale devices can't reach it.
       tunnel:
@@ -37,7 +37,43 @@ spec:
         forwardedHeaders:
           trustedIPs: ["10.42.0.0/16"]
         http:
-          middlewares: ["kube-system-hsts@kubernetescrd", "kube-system-error-pages@kubernetescrd"]
+          middlewares: ["kube-system-hsts@kubernetescrd", "error-pages@file"]
+    # Error pages in the style of the site, served by the web app, instead of Traefik's plain text. In
+    # this file, not a Middleware object: every route uses error-pages, so it must not be deletable on
+    # its own. If web is down or deleted, only the page is lost (plain text again), never the apps.
+    # An app's own 404 and 500 pass through unchanged: APIs and mobile apps read those bodies.
+    providers:
+      file:
+        enabled: true
+        content:
+          http:
+            middlewares:
+              # An app that is down or too slow. Keeps the status code.
+              error-pages:
+                errors:
+                  status: ["502-504"]
+                  query: /unavailable.html
+                  service: web
+              # Any path web doesn't have: nginx answers with 404.html and status 404.
+              not-found:
+                replacePath: { path: /404 }
+            routers:
+              # Addresses no Ingress serves: lowest priority, so every Ingress wins.
+              not-found:
+                rule: PathPrefix(`/`)
+                priority: 1
+                middlewares: [not-found]
+                service: web
+              # The 404 page's own styles, fonts and icon.
+              not-found-assets:
+                rule: PathPrefix(`/_astro/`) || Path(`/favicon.svg`)
+                priority: 2
+                service: web
+            services:
+              web:
+                loadBalancer:
+                  servers:
+                    - url: http://web.web.svc.cluster.local
     service:
       # Local: kube-proxy doesn't masquerade LAN traffic, so Traefik sees the client IP instead of
       # 10.42.0.1. Only works on nodes that run Traefik: with a second node, make Traefik a

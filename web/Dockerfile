@@ -29,6 +29,7 @@ RUN <<EOT
 set -e
 test -s /srv/site/index.html
 test -s /srv/site/404.html
+test -s /srv/site/unavailable.html
 nginx -t -q
 rm -rf /tmp/*
 EOT
