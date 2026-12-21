@@ -1,0 +1,246 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uptime-kuma-data
+  annotations:
+    k8up.io/backup: "true"
+  namespace: status
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uptime-kuma
+  namespace: status
+  labels:
+    app: uptime-kuma
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: uptime-kuma
+  template:
+    metadata:
+      labels:
+        app: uptime-kuma
+    spec:
+      automountServiceAccountToken: false   # the app never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: uptime-kuma
+          image: louislam/uptime-kuma:2.5.13-rootless
+          env:
+            - { name: TZ, value: "Europe/Prague" }
+            # Skips the first-start choice; the rootless image would otherwise offer embedded MariaDB.
+            - { name: UPTIME_KUMA_DB_TYPE, value: "sqlite" }
+          ports:
+            - name: http
+              containerPort: 3001
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 25m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: uptime-kuma-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptime-kuma
+  namespace: status
+spec:
+  selector:
+    app: uptime-kuma
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: uptime-kuma
+  namespace: status
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: status.lichnovsky.eu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: uptime-kuma
+                port:
+                  number: 80
+---
+# Consistent SQLite snapshot before k8up runs (04:05); Uptime Kuma writes heartbeats every 60 s.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: uptime-kuma-sqlite-snapshot
+  namespace: status
+spec:
+  schedule: "55 2 * * *"
+  timeZone: Europe/Prague
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: snapshot
+              image: keinos/sqlite3:3.55.0
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  db=/app/data/kuma.db
+                  rm -f "${db}.backup.tmp"
+                  sqlite3 -cmd ".timeout 30000" "$db" "VACUUM INTO '${db}.backup.tmp'"
+                  sqlite3 "${db}.backup.tmp" "PRAGMA integrity_check;" | grep -qx ok
+                  mv -f "${db}.backup.tmp" "${db}.backup"
+              env:
+                - { name: TMPDIR, value: /tmp }
+              volumeMounts:
+                - { name: data, mountPath: /app/data }
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 128Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: uptime-kuma-data
+            - name: tmp
+              emptyDir: {}
+---
+# Incoming: only Traefik (UI + public status page) and web (status widget proxy in web/nginx.conf).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uptime-kuma
+  namespace: status
+spec:
+  podSelector:
+    matchLabels: { app: uptime-kuma }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: web }
+          podSelector:
+            matchLabels: { app: web }
+      ports:
+        - port: 3001
+---
+# Outgoing: same namespace, kube-dns, rest-server (k8up), Pi node (k3s API for k8up, AdGuard DNS
+# check on :53, Traefik HTTPS on :443), monitored internal HTTP apps in tv/share, and public internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress
+  namespace: status
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: backups }
+          podSelector:
+            matchLabels: { app: rest-server }
+      ports:
+        - port: 8000
+    - to:
+        - ipBlock: { cidr: 192.168.50.244/32 }
+      ports:
+        - { port: 6443, protocol: TCP }
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+        - { port: 443, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: tv }
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [jellyfin, seerr, sonarr, radarr, prowlarr, qbittorrent]
+      ports:
+        - { port: 8096, protocol: TCP }
+        - { port: 5055, protocol: TCP }
+        - { port: 8989, protocol: TCP }
+        - { port: 7878, protocol: TCP }
+        - { port: 9696, protocol: TCP }
+        - { port: 8080, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: share }
+          podSelector:
+            matchLabels: { app: gokapi }
+      ports:
+        - { port: 53842, protocol: TCP }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

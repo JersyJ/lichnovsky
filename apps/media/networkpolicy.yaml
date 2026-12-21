@@ -39,3 +39,91 @@ spec:
         - ipBlock:
             cidr: 0.0.0.0/0
             except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+---
+# Incoming (intra-namespace): allow all tv pods to talk to each other EXCEPT lingarr, which stays
+# restricted to bazarr only (apps/media/lingarr.yaml) so no other pod can spend the DeepL quota.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-internal
+  namespace: tv
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: NotIn
+        values: [lingarr]
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {}
+---
+# Incoming (Traefik): only web-facing tv apps, never internal services like flaresolverr or lingarr.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-traefik
+  namespace: tv
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [jellyfin, sonarr, radarr, prowlarr, bazarr, seerr, qbittorrent]
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - { port: 8096, protocol: TCP }
+        - { port: 8989, protocol: TCP }
+        - { port: 7878, protocol: TCP }
+        - { port: 9696, protocol: TCP }
+        - { port: 6767, protocol: TCP }
+        - { port: 5055, protocol: TCP }
+        - { port: 8080, protocol: TCP }
+---
+# Incoming (Uptime Kuma): allow health probes on the monitored tv apps from status/uptime-kuma.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-status
+  namespace: tv
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [jellyfin, sonarr, radarr, prowlarr, seerr, qbittorrent]
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: status }
+          podSelector:
+            matchLabels: { app: uptime-kuma }
+      ports:
+        - { port: 8096, protocol: TCP }
+        - { port: 8989, protocol: TCP }
+        - { port: 7878, protocol: TCP }
+        - { port: 9696, protocol: TCP }
+        - { port: 5055, protocol: TCP }
+        - { port: 8080, protocol: TCP }
+---
+# Incoming (BitTorrent): allow external peers to qBittorrent's LoadBalancer port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-qbittorrent-bt
+  namespace: tv
+spec:
+  podSelector:
+    matchLabels: { app: qbittorrent }
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - { port: 50413, protocol: TCP }
+        - { port: 50413, protocol: UDP }

@@ -181,3 +181,31 @@ spec:
   endpoints:
     - { port: metrics-api, interval: 60s }
     - { port: metrics-ms, interval: 60s }
+---
+# Incoming: intra-namespace (server <-> valkey/postgres), Traefik to immich-server, and Prometheus
+# metrics scrapes from monitoring.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: immich
+  namespace: photos
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - port: 2283
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports:
+        - port: 8081
+        - port: 8082
+        - port: 9187

@@ -54,7 +54,9 @@ spec:
                   else
                     echo "CONTROL FAILED: rest-server.backups:8000 must be open from this namespace"; rc=1
                   fi
-                  for target in traefik-tunnel.kube-system:80 vaultwarden.vaultwarden:80 papra.papra:80; do
+                  targets="traefik-tunnel.kube-system:80 vaultwarden.vaultwarden:80 papra.papra:80"
+                  targets="$targets gokapi.share:80 flaresolverr.tv:8191"
+                  for target in $targets; do
                     host=${target%:*}.svc.cluster.local; port=${target#*:}
                     if nc -z -w 5 "$host" "$port"; then
                       echo "OPEN, but a policy must block it: $target"; rc=1

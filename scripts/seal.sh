@@ -108,7 +108,7 @@ print(base64.b64encode(salt).decode() + ":" + base64.b64encode(key).decode())')
     [[ -e platform/backups/secrets/sealed-rest-server-htpasswd.yaml ]] &&
       { echo "backup secrets exist; re-generating would lock you out of existing backups" >&2; exit 1; }
     restic=$(rand); htpasswd=""
-    for ns in vaultwarden papra photos monitoring dns tv share steward; do
+    for ns in vaultwarden papra photos status dns tv share steward; do
       pw=$(rand)
       seal "platform/backups/secrets/sealed-k8up-repo-$ns.yaml" "$ns" k8up-repo \
         "RESTIC_PASSWORD=$restic" "REST_USER=$ns" "REST_PASSWORD=$pw"

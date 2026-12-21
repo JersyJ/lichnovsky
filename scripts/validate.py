@@ -50,6 +50,8 @@ BUILTIN_GROUPS = {
 WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
 # Deliberate exceptions to apps/ hardening rules: (namespace, kind, name, check_name)
 HARDENING_ALLOWLIST = set()
+# App namespaces exempt from Ingress NetworkPolicy enforcement (hostNetwork pods ignore NetworkPolicy)
+NETPOL_EXEMPT_NAMESPACES = {"dns"}
 
 Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # libyaml: much faster on the big CRDs
 # The Prometheus Operator CRDs contain a bare `=`, which PyYAML reads as the YAML "value" tag.
@@ -317,6 +319,26 @@ def pinned_images_check(entries):
     return problems
 
 
+def networkpolicy_check(entries):
+    app_namespaces, ingress_pol_ns = set(), set()
+    for _, path, scope in entries:
+        if scope != "apps":
+            continue
+        for d in docs(path):
+            kind = d.get("kind")
+            ns = (d.get("metadata") or {}).get("namespace")
+            if not ns:
+                continue
+            if kind in WORKLOAD_KINDS:
+                app_namespaces.add(ns)
+            elif kind == "NetworkPolicy":
+                ptypes = (d.get("spec") or {}).get("policyTypes")
+                if ptypes is None or "Ingress" in ptypes:
+                    ingress_pol_ns.add(ns)
+    return [f"app namespace {ns} defines no Ingress NetworkPolicy"
+            for ns in sorted(app_namespaces - NETPOL_EXEMPT_NAMESPACES - ingress_pol_ns)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--k8s-version", default=default_k8s_version())
@@ -392,6 +414,8 @@ def main():
              "every apps/ workload sets automountServiceAccountToken: false and allowPrivilegeEscalation: false"),
             ("images", pinned_images_check(entries),
              "every container image in apps/ and platform/ is pinned"),
+            ("netpol", networkpolicy_check(entries),
+             "every non-hostNetwork app namespace defines an Ingress NetworkPolicy"),
         ]
         for name, problems, ok_msg in checks:
             for p in problems:

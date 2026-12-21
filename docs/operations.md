@@ -122,10 +122,10 @@ history. Because of this, k8up cannot prune. The CronJob `restic-prune`
 To run it immediately: `kubectl -n backups create job --from=cronjob/restic-prune restic-prune-now`.
 
 ```
-Vaultwarden, Papra, Gokapi, Steward ── SQLite snapshots (02:30-02:50) ─┐
-Immich DB ──────────────────────────── pg_dump (03:00) ────────────────┤
-Uptime Kuma, AdGuard, media (*arr zips) ───────────────────────────────┼──► k8up/restic (03:30-04:30) ──► rest-server ──► /srv/backup/restic/<ns>
-k3s etcd snapshots (each 12 h) ────────────────────────────────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
+Vaultwarden, Papra, Gokapi, Steward, Uptime Kuma ── SQLite snapshots (02:30-02:55) ─┐
+Immich DB ───────────────────────────────────────── pg_dump (03:00) ────────────────┤
+AdGuard, media (*arr zips) ─────────────────────────────────────────────────────────┼──► k8up/restic (03:30-04:30) ──► rest-server ──► /srv/backup/restic/<ns>
+k3s etcd snapshots (each 12 h) ─────────────────────────────────────────────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
 ```
 
 | Data | Location | Frequency / retention |
@@ -202,9 +202,10 @@ Do a restore test each quarter. If you do not test a backup, you do not know tha
   2. In the restored volume, copy the applicable `db_<timestamp>.sqlite3` over `db.sqlite3`.
   3. Delete `db.sqlite3-wal` and `db.sqlite3-shm`.
   4. Start the pod again.
-- **Papra, Gokapi, and Steward (SQLite snapshots):**
+- **Papra, Gokapi, Steward, and Uptime Kuma (SQLite snapshots):**
   Each app runs a nightly `VACUUM INTO` snapshot CronJob before k8up (`db.sqlite.backup` in Papra,
-  `gokapi.sqlite.backup` in Gokapi, `state.db.backup` in Steward). To restore cleanly:
+  `gokapi.sqlite.backup` in Gokapi, `state.db.backup` in Steward, `kuma.db.backup` in Uptime Kuma).
+  To restore cleanly:
   1. Scale the Deployment to `0`.
   2. Replace the live database file with its `.backup` file and delete any `*-wal` and `*-shm` files.
   3. Scale the Deployment back to `1`.
@@ -543,6 +544,6 @@ availability.
 | Backups fail, and the rest-server pod is `Pending` | The SD card is not mounted (`findmnt /srv/backup`). Install the card again and run `sudo mount /srv/backup`. |
 | A large upload fails away from home, but works at home | The 100 MB request limit of Cloudflare. Use Tailscale. |
 | Tailscale is slow away from home | The connection uses a relay. Do the [Tailscale check](#check-tailscale). |
-| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv` and `web` can connect only to their own namespace, DNS, the backup server and the internet (`egress` policy in each app folder). Pods in `steward` can connect only to DNS and the internet on port 443 (web push). Only Traefik can connect to Vaultwarden, Papra and Steward. Only Traefik and the website can connect into `monitoring`. Add the connection to the policy of that namespace. |
+| An app cannot connect to a different app or to a device at home (timeout) | A NetworkPolicy blocks it. Pods in `vaultwarden`, `papra`, `share`, `tv`, `status` and `web` have explicit Ingress and Egress NetworkPolicies (only Traefik — and Uptime Kuma where monitored — may reach them; internal apps like `flaresolverr` and `lingarr` have no external ingress). Pods in `steward` can connect only to DNS and the internet on port 443 (web push). Only Traefik can connect into `monitoring` (Grafana). On the Pi host, `ufw` (over `iptables-nft`) allows LAN/Tailscale only on ports 22, 53, 80, 443, 6443, 41641/udp, and 50413. Add the connection to the policy of that namespace or to `host/02-setup-pi.sh`. |
 | A NetworkPolicy has no effect | The k3s policy controller cannot read the firewall rules. On the Pi, `sudo journalctl -u k3s \| grep "Aborting sync"` shows it. Usually Tailscale runs in nftables mode: do the [Tailscale check](#check-tailscale). |
 | No Tailscale access after the subnet router restarts | Remove `platform/tailscale/connector-host-network.yaml` in Git, push, and delete the `ts-pi-lan-*` pod. At home, `sudo tailscale set --accept-routes=false` on the laptop gives access through the LAN. |

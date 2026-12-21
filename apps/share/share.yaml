@@ -212,6 +212,30 @@ spec:
             - name: tmp
               emptyDir: {}
 ---
+# Incoming: only Traefik (so pods cannot bypass strip-client-ip and spoof CF-Connecting-IP) and
+# Uptime Kuma for its /login availability check.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gokapi
+  namespace: share
+spec:
+  podSelector:
+    matchLabels: { app: gokapi }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: status }
+          podSelector:
+            matchLabels: { app: uptime-kuma }
+      ports:
+        - port: 53842
+---
 # Outgoing: Gokapi and its backup pods may talk to each other, DNS, the backup server, the Kubernetes API (the k8up
 # backup pods need it) and the internet. Not to pods in other namespaces and not to the home LAN,
 # so a compromised container can't reach the other apps, the router or other devices.
