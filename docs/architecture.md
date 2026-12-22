@@ -89,10 +89,6 @@ masquerades them. An app sees the client IP only if it trusts the Traefik pods
 support), Sonarr, Radarr and Prowlarr (`TrustedNetworks`), Uptime Kuma and Seerr (trust proxy).
 AdGuard counts failed logins by the proxy address, so its lock applies to all clients.
 
-**Never enable "no login for local addresses"** (Sonarr, Radarr, Prowlarr, qBittorrent subnet
-whitelist, and similar). All requests come through Traefik from a private address, also requests
-from the internet for most apps. Such an option would skip the login for everybody.
-
 The Tailscale subnet router (the operator's Connector pod) runs on the network of the Pi, not on
 the pod network. A MutatingAdmissionPolicy (`platform/tailscale/connector-host-network.yaml`) sets
 `hostNetwork` when the pod is created, because the operator has no option for it. The pod network
