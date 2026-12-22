@@ -48,6 +48,7 @@ spec:
     - { server: https://kubernetes.default.svc, namespace: share }
     - { server: https://kubernetes.default.svc, namespace: steward }
     - { server: https://kubernetes.default.svc, namespace: status }
+    - { server: https://kubernetes.default.svc, namespace: herdr }
     - { server: https://kubernetes.default.svc, namespace: photos }
     # Add cnpg-system when enabling Immich (apps/immich/database.yaml declares a cnpg-operator PodMonitor).
   clusterResourceWhitelist: []

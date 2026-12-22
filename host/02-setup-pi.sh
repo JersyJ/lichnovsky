@@ -105,7 +105,8 @@ ufw default allow outgoing >/dev/null
 ufw allow from 10.42.0.0/16 >/dev/null
 ufw allow from 10.43.0.0/16 >/dev/null
 for net in 192.168.50.0/24 100.64.0.0/10; do
-  ufw allow from "$net" to any port 22 proto tcp >/dev/null      # SSH
+  ufw allow from "$net" to any port 22 proto tcp >/dev/null      # SSH (host)
+  ufw allow from "$net" to any port 2222 proto tcp >/dev/null    # SSH (Herdr agent pod)
   ufw allow from "$net" to any port 53 proto tcp >/dev/null      # AdGuard DNS
   ufw allow from "$net" to any port 53 proto udp >/dev/null      # AdGuard DNS
   ufw allow from "$net" to any port 80 proto tcp >/dev/null      # Traefik ServiceLB

@@ -127,7 +127,7 @@ spec:
         - port: 3001
 ---
 # Outgoing: same namespace, kube-dns, rest-server (k8up), Pi node (k3s API for k8up, AdGuard DNS
-# check on :53, Traefik HTTPS on :443), monitored internal HTTP apps in tv/share, and public internet.
+# check on :53, Traefik HTTPS on :443), monitored internal apps in tv/share/herdr, and public internet.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -183,6 +183,13 @@ spec:
             matchLabels: { app: gokapi }
       ports:
         - { port: 53842, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: herdr }
+          podSelector:
+            matchLabels: { app: herdr }
+      ports:
+        - { port: 2222, protocol: TCP }
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

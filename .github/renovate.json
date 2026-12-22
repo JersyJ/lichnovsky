@@ -76,9 +76,21 @@
       ]
     },
     {
-      "description": "The website image tag is set by CI (.github/workflows/web.yml), not Renovate",
+      "description": "The website and Herdr image tags are set by CI (web.yml, herdr.yml), not Renovate",
       "matchPackageNames": [
-        "ghcr.io/jersyj/lichnovsky-web"
+        "ghcr.io/jersyj/lichnovsky-web",
+        "ghcr.io/jersyj/lichnovsky-herdr"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "kubectl in herdr/Dockerfile tracks k3s (host/03-install-k3s.sh): patches only; bump minor with k3s",
+      "matchPackageNames": [
+        "kubernetes/kubernetes"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
       ],
       "enabled": false
     },
@@ -115,6 +127,17 @@
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "k3s-io/k3s",
       "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Herdr image (herdr/Dockerfile): versions marked with a `# renovate:` comment",
+      "managerFilePatterns": [
+        "/^herdr/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\nARG [A-Z_]+=(?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "{{#if extractVersion}}{{{extractVersion}}}{{else}}^(?<version>.+)${{/if}}"
     }
   ]
 }

@@ -116,6 +116,7 @@ through the CDN. The tunnel is part of the CDN.
 | Uptime | **Uptime Kuma** | Checks from the inside, and the public status page |
 | Heartbeat | **Cloudflare Worker** (each 5 minutes) | Sees from the outside when the full Pi is unavailable |
 | Backups | **k8up** (restic) → **restic rest-server** on the SD card | Encrypted, deduplicated snapshots each night, on a second device |
+| Coding agents | **Herdr** + Claude Code, SSH on `:2222` (LAN and Tailscale) | Persistent agent sessions that survive laptop disconnects. Strictly read-only cluster access (`platform/cluster/herdr-rbac.yaml`, no Secrets/exec); changes go through Git PRs. |
 | Website | **Astro**, built by GitHub Actions into an nginx image (`web/`) | Static pages use few resources on the Pi, and Cloudflare caches them fully. Source, build and deployment are in one repository. |
 | Updates | **Renovate** | Pull requests for new chart and image versions. When you merge a pull request, Argo CD deploys it. |
 
@@ -141,6 +142,7 @@ The kubelet evicts pods when less than 256 MB is free. Thus, the real headroom i
 | `status` | 0.18 GB | Uptime Kuma 175 MB |
 | `argocd` | 0.55 GB | Controller 400 MB |
 | Papra | 0.28 GB | |
+| `herdr` | 0.25–1 GB | Herdr server ~16 MB; each Claude Code session ~250–400 MB (capped at 1 GiB) |
 | All other apps | 0.6 GB | Gokapi 16 MB (up to approximately 150 MB for each file during an upload), Vaultwarden 20 MB |
 
 The pods request 4.5 GB of approximately 7 GB that the scheduler can give (64 %).
@@ -183,9 +185,10 @@ Components. All Helm chart values live in `platform/values/`. Cluster-scoped loc
 
 **Namespaces:** Platform components use names for their function (`networking`, `monitoring`,
 `tailscale`, `backups`). Apps use `web`, `vaultwarden`, `papra`, `dns` (AdGuard), `tv`, `share`
-(Gokapi), `status` (Uptime Kuma), `steward` (Steward inbox) and `photos` (Immich). Jellyfin and
-the media stack share the namespace `tv`, because they share the media volume. Uptime Kuma runs in
-its own `status` namespace (`baseline` Pod Security) instead of `privileged` `monitoring`.
+(Gokapi), `status` (Uptime Kuma), `steward` (Steward inbox), `herdr` (coding agents) and `photos`
+(Immich). Jellyfin and the media stack share the namespace `tv`, because they share the media
+volume. Uptime Kuma runs in its own `status` namespace (`baseline` Pod Security) instead of
+`privileged` `monitoring`.
 
 A SealedSecret is encrypted for one namespace and one name. If you move an app to a different
 namespace, you must seal its secrets again.

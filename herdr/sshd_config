@@ -1,0 +1,26 @@
+# sshd runs as unprivileged `agent` (UID 1000); it can only log in that user.
+Port 2222
+HostKey /home/agent/.sshd/ssh_host_ed25519_key
+PidFile none
+
+AuthorizedKeysFile /etc/herdr/authorized_keys
+# kubelet creates the ConfigMap mount directory /etc/herdr group/world-writable even though it is
+# mounted read-only, which causes OpenSSH's default StrictModes check to reject authorized_keys.
+StrictModes no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers agent
+UsePAM no
+
+# `herdr --remote` forwards its Unix socket over SSH. Agent forwarding stays off so an autonomous
+# coding agent cannot use your laptop's SSH keys while you are attached.
+AllowTcpForwarding yes
+AllowStreamLocalForwarding yes
+AllowAgentForwarding no
+X11Forwarding no
+PermitUserEnvironment no
+SetEnv DISABLE_AUTOUPDATER=1
+ClientAliveInterval 60
+ClientAliveCountMax 3
