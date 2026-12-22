@@ -13,6 +13,8 @@ if [[ ! -s "$keydir/ssh_host_ed25519_key" ]]; then
   echo "new SSH host key:"
   ssh-keygen -l -f "$keydir/ssh_host_ed25519_key.pub"
 fi
+# Ensure strict key permissions on every start (fsGroup can widen mode to 0660, causing sshd to exit).
+chmod 0600 "$keydir/ssh_host_ed25519_key"
 
 # SSH sessions don't inherit Kubernetes pod env vars, so point kubectl at the projected SA token.
 sa=/var/run/secrets/kubernetes.io/serviceaccount

@@ -4,6 +4,9 @@ HostKey /home/agent/.sshd/ssh_host_ed25519_key
 PidFile none
 
 AuthorizedKeysFile /etc/herdr/authorized_keys
+# kubelet creates the ConfigMap mount directory /etc/herdr group/world-writable even though it is
+# mounted read-only, which causes OpenSSH's default StrictModes check to reject authorized_keys.
+StrictModes no
 PubkeyAuthentication yes
 PasswordAuthentication no
 KbdInteractiveAuthentication no

@@ -534,8 +534,9 @@ never on Cloudflare).
      User agent
    ```
 3. Run `ssh herdr` (verify the host key fingerprint against `kubectl -n herdr logs deploy/herdr`),
-   then run `claude` (login), `gh auth login` (fine-grained token scoped only to repos you want),
-   and `herdr integration install claude`.
+   then run `claude` (login), `gh auth login`, and `herdr integration install claude`. **Do not**
+   give the agent's GitHub token write access to `JersyJ/lichnovsky` — Argo CD deploys pushes to
+   `main` automatically, so write access to this repo would bypass the pod's read-only RBAC.
 4. Optionally add `herdr machine add herdr` on your laptop for the unified sidebar, and a TCP
    monitor for `herdr-ssh.herdr.svc.cluster.local:2222` in Uptime Kuma.
 

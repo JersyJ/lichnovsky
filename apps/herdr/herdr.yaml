@@ -59,6 +59,7 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch   # keep 0600 permissions on private keys across restarts
         seccompProfile:
           type: RuntimeDefault
       containers:
