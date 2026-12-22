@@ -24,6 +24,19 @@ images.
   links of Prowlarr): Edit `apps/media/configarr.yaml` and push. Configarr applies the settings at
   :17 each hour. To apply them immediately, run
   `kubectl -n tv create job --from=cronjob/configarr configarr-now`.
+- **Pause / resume a single app:** `argocd/apps.yaml` ignores `/spec/syncPolicy` differences, so
+  you can pause one wave-0 app without touching `root`:
+  ```bash
+  # pause
+  kubectl -n argocd patch app <name> --type=merge -p '{"spec":{"syncPolicy":null}}'
+  # resume
+  kubectl -n argocd patch app <name> --type=merge \
+    -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true},"syncOptions":["CreateNamespace=true","ServerSideApply=true"]}}}'
+  ```
+- **Decommission a PVC intentionally:** Every PVC carries
+  `argocd.argoproj.io/sync-options: Prune=false,Delete=false` so Argo CD never deletes persistent
+  data automatically. When you genuinely want to retire a PVC, remove it from Git and then run
+  `kubectl -n <ns> delete pvc <name>` by hand.
 
 ## Updates
 
@@ -67,9 +80,11 @@ kubectl -n tailscale exec $TS -c tailscale -- tailscale status         # direct 
 
 - **Alertmanager → Discord.** Alertmanager groups the alerts by namespace and alert name. It sends
   an active alert again each 12 hours, and it sends a message when the problem is solved.
-  `platform/monitoring/monitors.yaml` adds alerts for the Pi temperature, the tunnel, the memory
-  pressure, `BackupMissing` (no successful backup of a namespace for 36 hours) and
-  `ConfigarrNotSyncing` (no successful configarr run for 4 hours). A failed Job sends
+  `platform/monitoring/monitors.yaml` adds alerts for the Pi temperature, under-voltage, fan stop,
+  the tunnel, memory pressure, `BackupMissing` (no successful backup of a scheduled namespace for
+  36 hours), `SqliteSnapshotStale` (no successful pre-backup SQLite snapshot for 36 hours),
+  `ResticPruneNotRunning` (no successful weekly prune for 8 days), and `ConfigarrNotSyncing` (no
+  successful configarr run for 4 hours). A failed Job sends
   `KubeJobFailed` to Discord, except a scheduled configarr run: a short internet outage fails a run
   or two, and the next run fixes it. The failed Job stays, and Prometheus and Alertmanager show its
   `KubeJobFailed` as active until you delete the Job (`kubectl -n tv delete job <name>`).
@@ -88,8 +103,8 @@ kubectl -n tailscale exec $TS -c tailscale -- tailscale status         # direct 
   To change the webhook, run `scripts/seal.sh media-notify` and push.
 - **Failed logins → Discord.** Loki evaluates the rules in `platform/monitoring/log-alerts.yaml`
   and sends the alerts to Alertmanager. The rules count failed logins in the logs of Vaultwarden
-  (also wrong admin tokens), Argo CD, Grafana and Gokapi. To change a limit or add a rule, edit
-  the file and push. Test a query in Grafana → *Explore* → Loki.
+  (also wrong admin tokens), Argo CD, Grafana, Gokapi, Papra, Steward and AdGuard Home. To change a
+  limit or add a rule, edit the file and push. Test a query in Grafana → *Explore* → Loki.
 - **NetworkPolicy check → Discord.** Each 30 minutes, the CronJob `netpol-canary`
   (`platform/monitoring/canary.yaml`) tries connections that the NetworkPolicies must block. If
   one opens, you get the alert `NetworkPolicyNotEnforced`. Read
@@ -103,10 +118,10 @@ kubectl -n tailscale exec $TS -c tailscale -- tailscale status         # direct 
   gets `https://lichnovsky.eu/healthz` each 5 minutes. After 2 failures in sequence, it sends 🔴 to
   Discord. When the site is available again, it sends 🟢 with the downtime. The Worker finds a
   stopped Pi, a power or internet failure and a broken tunnel. To test the Worker:
-  1. Stop auto-sync on `root` and `cloudflared`. If you do not, Argo CD reverts the next step.
-  2. Scale cloudflared to 0.
-  3. Wait approximately 10 minutes.
-  4. Run `kubectl apply -f bootstrap/root.yaml`.
+  1. Pause auto-sync on `cloudflared` (see *Pause / resume a single app* above).
+  2. Scale `networking/deploy/cloudflared` to `0`.
+  3. Wait approximately 10 minutes for 🔴 in Discord.
+  4. Resume auto-sync on `cloudflared` (Argo CD scales it back to `2` and 🟢 arrives).
 - **Disk health:** Each month, run `sudo smartctl -a /dev/nvme0n1`. Look at *Percentage Used* and
   *Media and Data Integrity Errors*. Prometheus (20 GB / 30 days) and Loki (30 days) write the most
   data.
@@ -122,11 +137,14 @@ history. Because of this, k8up cannot prune. The CronJob `restic-prune`
 (`platform/backups/templates/prune.yaml`) removes old snapshots each Sunday at 06:30, directly on the disk.
 To run it immediately: `kubectl -n backups create job --from=cronjob/restic-prune restic-prune-now`.
 
-```
-Vaultwarden, Papra, Gokapi, Steward, Uptime Kuma ── SQLite snapshots (02:30-02:55) ─┐
-Immich DB ───────────────────────────────────────── pg_dump (03:00) ────────────────┤
-AdGuard, media (*arr zips) ─────────────────────────────────────────────────────────┼──► k8up/restic (03:30-04:30) ──► rest-server ──► /srv/backup/restic/<ns>
-k3s etcd snapshots (each 12 h) ─────────────────────────────────────────────────────┴─────────────────────────────────────────────────► /srv/backup/etcd
+```mermaid
+flowchart LR
+  SQLite["Vaultwarden · Papra · Gokapi<br/>Steward · Uptime Kuma<br/>SQLite VACUUM INTO (02:30–02:55)"] --> K8up
+  PG["Immich DB<br/>pg_dump (03:00)"] --> K8up
+  Direct["AdGuard · Jellyfin · Lingarr<br/>media (*arr zips)"] --> K8up
+  K8up["k8up / restic<br/>(03:30–04:30)"] -->|append-only| RestServer["rest-server"]
+  RestServer --> ResticDir[("/srv/backup/restic/&lt;ns&gt;<br/>pruned Sun 06:30")]
+  Etcd["k3s etcd snapshots<br/>(every 12 h, keep 10)"] --> EtcdDir[("/srv/backup/etcd")]
 ```
 
 | Data | Location | Frequency / retention |
@@ -273,12 +291,15 @@ The VectorChord version must also stay in the range that Immich supports.
 
 ## Media stack
 
-```
-Seerr ──request──► Radarr / Sonarr ──search──► Prowlarr ──► indexers (FlareSolverr if tagged)
-                        │ ▲
-                  grab  │ │ import (hardlink, rename)          Bazarr: subtitles next to the video
-                        ▼ │
-                    qBittorrent ──► /media/downloads   ──►   /media/movies, /media/shows ──► Jellyfin
+```mermaid
+flowchart LR
+  Seerr -->|"request"| Arr["Radarr / Sonarr"]
+  Arr -->|"search"| Prowlarr -->|"indexers (+ FlareSolverr)"| Indexers["Trackers"]
+  Arr -->|"grab"| QBit["qBittorrent<br/>/media/downloads"]
+  QBit -->|"import (hardlink, rename)"| Arr
+  QBit --> Lib[("/media/movies<br/>/media/shows")]
+  Lib --> Jellyfin
+  Bazarr["Bazarr (+ Lingarr DeepL)"] -->|"subtitles"| Lib
 ```
 
 All apps mount the media volume at `/media`. Thus, the paths are the same in all apps, and an
@@ -406,11 +427,12 @@ cannot connect to qBittorrent, and a port forward on the router cannot solve thi
 
 **How a VPN solves this:**
 
-```
-┌ qBittorrent pod ─────────────────────────┐
-│ qBittorrent ──► Gluetun ══WireGuard══════╪══► VPN server ──► peers
-│                 (kill switch)            │      peers see the IP address of the VPN server
-└──────────────────────────────────────────┘      the ISP sees only encrypted traffic
+```mermaid
+flowchart LR
+  subgraph Pod["qBittorrent pod (namespace: downloads)"]
+    QBit["qBittorrent"] --> Gluetun["Gluetun<br/>(kill switch)"]
+  end
+  Gluetun ==>|"WireGuard"| VPN["VPN server"] --> Peers["BitTorrent peers<br/>(see VPN IP only)"]
 ```
 
 - [Gluetun](https://github.com/qdm12/gluetun) is a sidecar container in the qBittorrent pod
@@ -470,13 +492,11 @@ Gokapi (`https://share.lichnovsky.eu`) shares files through links that expire. T
 users is [share.md](share.md). Gokapi sends the bare address to its *Redirection URL*, which is
 the upload page (`/admin`). Without a login, Gokapi shows its login page there.
 
-```
-Uploader ──login──► Gokapi on the Pi (through the tunnel: pages and upload)
-                         │ stores the file
-                         ▼
-                 R2 bucket lichnovsky-share (deletes after 15 days)
-                         ▲
-Viewer ─── link ─────────┘  the video comes directly from R2, not through the tunnel
+```mermaid
+flowchart LR
+  Uploader -->|"login + chunked upload (tunnel)"| Gokapi["Gokapi on Pi"]
+  Gokapi -->|"stores file"| R2[("R2 bucket lichnovsky-share<br/>auto-deletes after 15 days")]
+  Viewer -->|"presigned link (direct)"| R2
 ```
 
 - **Users:** Only persons with an account can upload. Make the accounts in Gokapi under *Users*.

@@ -9,33 +9,58 @@ work is in [operations.md](operations.md).
 One Raspberry Pi 5 (8 GB, NVMe SSD) runs k3s. Argo CD deploys all components from this repository.
 Thus, you make all changes in Git.
 
-```
-                               GitHub: JersyJ/lichnovsky (public)
-                                            │  git push
-                                            ▼
-                                ┌────────────────────────┐
-                                │ Argo CD (app of apps)  │  makes the cluster equal to Git
-                                └───────────┬────────────┘
-                                            │
- Internet ──► Cloudflare edge ──► Tunnel    │     Home LAN ─────────────┐   Tailscale (anywhere)
- (WAF, Access SSO, TLS)          (outbound) │     (AdGuard answers      │   (split DNS lichnovsky.eu
-              │                             │      app names with       │    -> 192.168.50.244)
-              │                             │      192.168.50.244)      │          │
-┌─────────────┼─────────────────────────────┼───────────────────────────┼──────────┼─────────────┐
-│ rpi-01  k3s ▼                             ▼                           ▼          ▼             │
-│   cloudflared x2 ──► Traefik ClusterIP :80    Traefik on node IP :80/:443 (ServiceLB)          │
-│                          │                     wildcard *.lichnovsky.eu cert (cert-manager)    │
-│                          └───────────────┬─────────────┘                                       │
-│                                          ▼                                                     │
-│   Website · Vaultwarden · Papra · Uptime Kuma · Grafana · Argo CD · Jellyfin (LAN/Tailscale)   │
-│   Media stack (LAN/Tailscale): Seerr ► Sonarr/Radarr ► Prowlarr ► qBittorrent ► /srv/media     │
-│                                                                                                │
-│   AdGuard Home (hostNetwork :53)       Tailscale operator (subnet router for 192.168.50.244/32)│
-│   Prometheus · Alertmanager · Loki ◄── Alloy (pod logs)                                        │
-│   Sealed Secrets · cert-manager · k8up (restic) ──► restic rest-server                         │
-│                                                          │                                     │
-│   NVMe SSD: app volumes, /srv/media     SD card 128 GB: /srv/backup (restic + etcd snapshots)  │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  GH["GitHub: JersyJ/lichnovsky (public)"] -->|git push| Argo["Argo CD (AppProjects + ApplicationSet)"]
+
+  subgraph Clients["Three ways in, one set of URLs (*.lichnovsky.eu)"]
+    direction LR
+    Inet["Internet<br/>Cloudflare edge (WAF, Access SSO, TLS)"]
+    LAN["Home LAN<br/>AdGuard DNS -> 192.168.50.244"]
+    TS["Tailscale (anywhere)<br/>Split DNS -> 192.168.50.244"]
+  end
+
+  subgraph Pi["rpi-01 · Raspberry Pi 5 (8 GB) · k3s + ufw host firewall"]
+    direction TB
+
+    subgraph Ingress["Ingress & Networking"]
+      direction LR
+      CF["cloudflared x2"] -->|ClusterIP :80| Traefik["Traefik (ServiceLB :80/:443)<br/>Let's Encrypt wildcard cert · styled error pages"]
+      AdGuard["AdGuard Home<br/>hostNetwork :53"]
+      TSConn["Tailscale Connector<br/>hostNetwork subnet router"]
+    end
+
+    subgraph Workloads["Applications (namespace-scoped, NetworkPolicies)"]
+      direction LR
+      PublicApps["Public / Access:<br/>Website · Vaultwarden · Papra<br/>Uptime Kuma · Gokapi · Grafana · Argo CD"]
+      PrivateApps["LAN / Tailscale only:<br/>Steward · AdGuard UI<br/>Jellyfin + Media stack (Seerr, *arr, qBit, Lingarr)"]
+    end
+
+    subgraph Platform["Observability & Backups"]
+      direction LR
+      Obs["Prometheus · Alertmanager · Loki ◄── Alloy"]
+      Bkp["k8up (restic) + SQLite snapshots ──► rest-server"]
+    end
+
+    subgraph Storage["Storage"]
+      direction LR
+      NVMe[("NVMe SSD<br/>app PVCs · /srv/media")]
+      SD[("SD card 128 GB<br/>/srv/backup (restic + etcd)")]
+    end
+
+    Traefik --> PublicApps
+    Traefik --> PrivateApps
+    PublicApps -.-> NVMe
+    PrivateApps -.-> NVMe
+    Bkp --> SD
+  end
+
+  Inet -->|Cloudflare Tunnel| CF
+  LAN -->|direct HTTPS| Traefik
+  TS -->|WireGuard direct| TSConn --> Traefik
+  Argo -.->|reconciles| Workloads
+  Argo -.->|reconciles| Platform
+  Obs -->|alerts| Discord["Discord"]
 ```
 
 ## Three ways in, one set of URLs
@@ -97,27 +122,28 @@ through the CDN. The tunnel is part of the CDN.
 
 | Area | Component | Reason |
 |---|---|---|
-| Kubernetes | **k3s** (embedded etcd) | One binary with Traefik, ServiceLB and local-path storage. etcd uses approximately 150 MB more than SQLite. It gives snapshots and lets you add control-plane nodes. |
-| GitOps | **Argo CD**, which also manages itself | UI, app of apps, drift detection and self-heal |
-| Secrets | **Sealed Secrets** | Encrypted Secrets that are safe in Git. No other service is necessary. |
+| Kubernetes | **k3s** (embedded etcd) + **ufw** (`iptables-nft`) | One binary with Traefik, ServiceLB and local-path storage. etcd gives snapshots and lets you add nodes. `ufw` blocks direct LAN access to host-network ports like `:3000` and `:9100`. |
+| GitOps | **Argo CD**, which also manages itself | UI, `AppProject` RBAC (`platform` vs namespace-scoped `apps`), single `ApplicationSet`, drift detection and self-heal |
+| Secrets | **Sealed Secrets** (static key, no 30-day auto-rotation) | Encrypted Secrets that are safe in Git. One offline key backup stays valid until intentionally rotated. |
 | Certificates | **cert-manager** + Let's Encrypt DNS-01 | Wildcard certificate for HTTPS on the LAN and Tailscale. No open port. |
-| Public ingress | **Cloudflare Tunnel** | No open ports. It operates behind CGNAT. WAF and Access are in front. |
-| Cloudflare configuration | **OpenTofu** (`cloudflare/`), state encrypted in R2 | You can review the tunnel, DNS, Access, rules and DNSSEC in Git. |
+| Public ingress | **Cloudflare Tunnel** + **Traefik** | No open ports; operates behind CGNAT with WAF and Access in front. Traefik also serves styled `404` and `502–504` error pages through the `web` app (`platform/cluster/traefik/helmchartconfig.yaml`). |
+| Cloudflare configuration | **OpenTofu** (`cloudflare/`), state encrypted in R2 | Single `public_services` map drives the tunnel, DNS and Access alongside rate limits, cache rules, TLS, DNSSEC and the heartbeat Worker. |
 | Remote access | **Tailscale operator** | Private access at full speed (Jellyfin, large uploads) |
 | DNS | **AdGuard Home** | Ad blocking for the house and split-horizon DNS for the app names |
 | Passwords | **Vaultwarden** | Compatible with Bitwarden and very small |
 | Documents | **Papra** | Simple document archive with a rootless image |
+| Personal inbox | **Steward** (`steward.lichnovsky.eu`) | Private web inbox for Dominik's work steward (`JersyJ/steward`), LAN/Tailscale only with outbound HTTPS for web push |
 | File sharing | **Gokapi** + **Cloudflare R2** | Links that expire (for example videos for Discord, which has a 20 MB limit). Only users with an account can upload. Viewers download directly from R2: the CDN terms do not permit video through the tunnel, but R2 is made for it, and its egress is free. |
 | Media | **Jellyfin**, direct play | The Pi 5 has no hardware video encoder. Thus, the media must play without transcoding. |
-| Media automation | **Seerr**, **Sonarr**, **Radarr**, **Prowlarr**, **qBittorrent**, **Bazarr**, **FlareSolverr** | For a request in Seerr, the stack searches, downloads, renames and adds subtitles. Then the title is in Jellyfin. The images are from home-operations: rootless and made for Kubernetes. |
+| Media automation | **Seerr**, **Sonarr**, **Radarr**, **Prowlarr**, **qBittorrent**, **Bazarr**, **Lingarr**, **FlareSolverr** | For a request in Seerr, the stack searches, downloads, renames, adds subtitles and translates them via DeepL (Lingarr). The `*arr` images are rootless from home-operations. |
 | Media settings as code | **Configarr** (CronJob, each hour) | Applies from Git: TRaSH-Guides quality profiles and naming, root folders, the download client, the Discord connection and the app links of Prowlarr. It does all that Recyclarr does, and more. Buildarr has no maintenance. Notifiarr keeps its configuration on its website. |
-| Metrics, alerts | **kube-prometheus-stack** → Discord | Prometheus, Grafana, Alertmanager, node-exporter |
-| Logs | **Loki** (single binary) + **Alloy** | Alloy replaces Promtail (end of life 2026-03-02) |
-| Uptime | **Uptime Kuma** | Checks from the inside, and the public status page |
+| Metrics, alerts | **kube-prometheus-stack** → Discord | Prometheus, Grafana, Alertmanager (distroless), node-exporter |
+| Logs | **Loki** (single binary) + **Alloy** | Alloy replaces Promtail (end of life 2026-03-02); Loki ruler alerts on failed logins |
+| Uptime | **Uptime Kuma** (isolated `status` namespace) | Checks from the inside, and the public status page powering the website's live dots |
 | Heartbeat | **Cloudflare Worker** (each 5 minutes) | Sees from the outside when the full Pi is unavailable |
-| Backups | **k8up** (restic) → **restic rest-server** on the SD card | Encrypted, deduplicated snapshots each night, on a second device |
+| Backups | **k8up** (restic) + nightly SQLite `VACUUM INTO` → **restic rest-server** on the SD card | Encrypted, deduplicated snapshots each night, on a second device |
 | Website | **Astro**, built by GitHub Actions into an nginx image (`web/`) | Static pages use few resources on the Pi, and Cloudflare caches them fully. Source, build and deployment are in one repository. |
-| Updates | **Renovate** | Pull requests for new chart and image versions. When you merge a pull request, Argo CD deploys it. |
+| CI & updates | **GitHub Actions** (`validate.yml`, `web.yml`) + **Renovate** | PR validation (yamllint, gitleaks, shellcheck, OpenTofu, CRD-schema kubeconform, policy checks) and weekly automated update PRs |
 
 The manifests pin all versions. Renovate keeps them current.
 
@@ -126,22 +152,22 @@ and SSD wear than it saves. Home Assistant operates better on its own device (HA
 
 ## Memory
 
-Measured on 2026-10-03 with all apps running: of 7.9 GB, the apps and k3s use 5.4 GB, and **1.8 GB
+Measured on 2026-12-22 with all apps running: of 8.0 GB, k3s and all pods use 6.5 GB, and **1.55 GB
 is available**. To check, look at *available* in `free -m`, not at *free*. *Free* is always low,
 because Linux uses unused memory as file cache and releases it when apps need it.
 
 The kubelet evicts pods when less than 256 MB is free. Thus, the real headroom is approximately
-1.55 GB. Before the media stack, 2.9 GB was available.
+1.3 GB.
 
 | Group | Memory | Largest users |
 |---|---|---|
-| k3s (API server, etcd, kubelet) | 1.25 GB | |
-| `tv` (Jellyfin, media stack) | 1.6 GB | Jellyfin 420 MB, Seerr, Radarr, Bazarr, Prowlarr, Sonarr 180–220 MB each, FlareSolverr 150 MB, qBittorrent 35 MB |
-| `monitoring` | 1.38 GB | Prometheus 640 MB, Grafana 350 MB, Loki 190 MB |
-| `status` | 0.18 GB | Uptime Kuma 175 MB |
-| `argocd` | 0.55 GB | Controller 400 MB |
-| Papra | 0.28 GB | |
-| All other apps | 0.6 GB | Gokapi 16 MB (up to approximately 150 MB for each file during an upload), Vaultwarden 20 MB |
+| `tv` (Jellyfin, media stack) | 1.98 GB | FlareSolverr 555 MB (Chromium), Jellyfin 280 MB, Sonarr/Bazarr/Seerr/Radarr/Prowlarr 180–255 MB each, Lingarr 110 MB, qBittorrent 35 MB |
+| `monitoring` | 1.39 GB | Prometheus 650 MB, Grafana 370 MB, Loki 190 MB, Alloy 95 MB |
+| k3s (API server, etcd, kubelet) | 1.28 GB | |
+| `argocd` | 0.50 GB | Controller 330 MB |
+| `status` | 0.16 GB | Uptime Kuma 165 MB |
+| `papra` | 0.13 GB | |
+| All other namespaces | 0.53 GB | kube-system 155 MB, cert-manager 105 MB, tailscale 90 MB, AdGuard 70 MB, Steward 70 MB, cloudflared 55 MB, k8up/Vaultwarden/web/Gokapi/backups 10–40 MB each |
 
 The pods request 4.5 GB of approximately 7 GB that the scheduler can give (64 %).
 
@@ -180,6 +206,11 @@ Components. All Helm chart values live in `platform/values/`. Cluster-scoped loc
   `apps/web/kustomization.yaml`.
 - Jellyfin and the media stack live together in `apps/media/` (namespace `tv`) and share the
   `media-library` volume.
+- **Data protection:** Every PVC manifest and cluster-scoped PV sets
+  `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, and `argocd/apps.yaml` sets
+  `preserveResourcesOnDeletion: true` (with no `resources-finalizer`), so removing an element or
+  renaming a manifest never cascade-deletes volumes. `ignoreApplicationDifferences` ignores
+  `/spec/syncPolicy` so any single app can be paused cleanly without editing Git.
 
 **Namespaces:** Platform components use names for their function (`networking`, `monitoring`,
 `tailscale`, `backups`). Apps use `web`, `vaultwarden`, `papra`, `dns` (AdGuard), `tv`, `share`

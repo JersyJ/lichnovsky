@@ -10,7 +10,7 @@ a Raspberry Pi 5. Argo CD deploys it from this repository.
 
 | App | URL | Public | Cloudflare Access |
 |---|---|---|---|
-| Website (in progress, [web/](web)) | https://lichnovsky.eu (`www.` redirects) | Yes | No |
+| Website ([web/](web)) | https://lichnovsky.eu (`www.` redirects) | Yes | No |
 | Vaultwarden | https://vault.lichnovsky.eu | Yes | Only `/admin` (Access on the full host stops the Bitwarden apps) |
 | Papra | https://papra.lichnovsky.eu | Yes | Yes |
 | Uptime Kuma | https://status.lichnovsky.eu | Yes | Yes. The status page `/status/home` is public |
@@ -57,6 +57,6 @@ scripts/      seal.sh (make secrets), validate.py (checks before a push)
 
 ## Rules
 
-- **Do not put secrets in plain text.** Make each secret with `scripts/seal.sh <name>`. A Git hook
-  stops `kind: Secret`.
+- **Do not put secrets in plain text.** Make each secret with `scripts/seal.sh <name>`. Both the
+  local `prek` hook and `.github/workflows/validate.yml` block `kind: Secret` and leaked tokens.
 - **Versions are pinned.** Renovate makes pull requests for updates.

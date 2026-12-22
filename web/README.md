@@ -36,3 +36,6 @@ To go back to an earlier version, set `newTag` to an earlier tag.
   inline `style="…"` attributes, and do not load files from other sites.
 - The status proxy finds Uptime Kuma through the k3s DNS at `10.43.0.10` (`resolver` in
   `nginx.conf`).
+- Traefik routes unknown subdomains (`404`) and unavailable backends (`502–504`) to `web`
+  (`src/pages/404.astro` and `public/unavailable.html`, configured in
+  `platform/cluster/traefik/helmchartconfig.yaml`).

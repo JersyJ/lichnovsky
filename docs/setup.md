@@ -206,7 +206,8 @@ Install Argo CD with the same chart version (`argocd/argocd.yaml`) and values th
 to manage itself:
 
 ```bash
-helm install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.4 \
+ARGOCD_CHART=$(awk '/targetRevision:/ {print $2; exit}' argocd/argocd.yaml)
+helm install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version "$ARGOCD_CHART" \
   -n argocd --create-namespace -f platform/values/argocd.yaml
 ```
 
@@ -266,7 +267,7 @@ Then run `scripts/seal.sh <name>` for each secret:
 | `alertmanager-notify` | The Discord webhook URL | The script refuses a URL that is not a Discord webhook. |
 | `argocd-notifications` | The same Discord webhook URL | |
 | `tailscale-operator-oauth` | The OAuth client ID and secret from step 1 | |
-| `vaultwarden` | An argon2 hash of the admin page password | Make the hash with `kubectl run vw-hash --rm -it --restart=Never --image=vaultwarden/server:1.37.5 -- /vaultwarden hash` (use the image version from `apps/vaultwarden/vaultwarden.yaml`). |
+| `vaultwarden` | An argon2 hash of the admin page password | Make the hash with `kubectl run vw-hash --rm -it --restart=Never --image=$(awk '/image: vaultwarden/ {print $2; exit}' apps/vaultwarden/vaultwarden.yaml) -- /vaultwarden hash`. |
 | `papra` | None | |
 | `media` | None | API keys for Sonarr, Radarr and Prowlarr, and the qBittorrent password. Shows the qBittorrent login one time. Keep it. |
 | `media-notify` | The same Discord webhook URL | Configarr puts it into the Discord connection of Sonarr, Radarr and Prowlarr. |
@@ -504,7 +505,6 @@ The setup wizard of Gokapi has no login. Thus, do the wizard at home, before the
    permission to upload, but not the admin permissions.
 8. Make the name public: in `cloudflare/tunnel.tf`, set `public_services.share.enabled = true` and
    run `tofu -chdir=cloudflare apply`.
-   Run `tofu -chdir=cloudflare apply`.
 9. If you did not do it in step 5: in Cloudflare, add the budget alert of $0.01 (refer to
    [cloudflare/README.md](../cloudflare/README.md), step 5). Then you get an e-mail if R2 goes over
    the free tier.
