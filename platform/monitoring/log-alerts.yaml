@@ -53,3 +53,22 @@ data:
             labels: { severity: warning, namespace: share }
             annotations:
               summary: "Gokapi: {{ $value }} log lines about failed logins in 10 minutes. This login page is public."
+          - alert: PapraFailedLogins
+            expr: >-
+              sum(count_over_time({namespace="papra", container="papra"} |= "/api/auth/sign-in/"
+              |~ "\"status\":(401|403|429)" [10m])) >= 5
+            labels: { severity: warning, namespace: papra }
+            annotations:
+              summary: "Papra: {{ $value }} failed sign-in attempts in 10 minutes."
+          - alert: StewardFailedLogins
+            expr: sum(count_over_time({namespace="steward", container="steward"} |= "steward login failed" [10m])) >= 5
+            labels: { severity: warning, namespace: steward }
+            annotations:
+              summary: "Steward: {{ $value }} failed logins in 10 minutes."
+          - alert: AdGuardFailedLogins
+            expr: >-
+              sum(count_over_time({namespace="dns", container="adguard"}
+              |~ "invalid username or password|auth: blocked for" [10m])) >= 5
+            labels: { severity: warning, namespace: dns }
+            annotations:
+              summary: "AdGuard Home: {{ $value }} failed logins in 10 minutes."
