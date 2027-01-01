@@ -43,7 +43,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: prowlarr
-          image: ghcr.io/home-operations/prowlarr:3.2.0.5840
+          image: ghcr.io/home-operations/prowlarr:3.2.1.5871
           env:
             - { name: TZ, value: "Europe/Prague" }
             # Overrides config.xml: debug logs fill the disk of the Pi; no usage data to the developers.
